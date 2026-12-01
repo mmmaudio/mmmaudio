@@ -2,7 +2,7 @@
 import os
 import sys
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QMainWindow, QLabel, QCheckBox, QWidget, QVBoxLayout
+from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QLabel, QCheckBox, QWidget, QVBoxLayout
 from Exporters.VCVExporter.export_vcv import export_vcv 
 from Exporters.SCExporter.export_sc import export_sc
 from Exporters.PluginExporter.export_plugin import export_plugin 
@@ -59,9 +59,11 @@ class Ui_MMMAudioExporter(object):
         self.names_package_browse = QPushButton(self.names)
         self.names_package_browse.setObjectName(u"names_package_browse")
         self.names_package_browse.setGeometry(QRect(530, 100, 88, 34))
+        self.names_package_browse.clicked.connect(self.file_pick_package)
         self.names_graph_browse = QPushButton(self.names)
         self.names_graph_browse.setObjectName(u"names_graph_browse")
         self.names_graph_browse.setGeometry(QRect(530, 180, 88, 34))
+        self.names_graph_browse.clicked.connect(self.file_pick_graph)
         self.names_name = QLineEdit(self.names)
         self.names_name.setObjectName(u"names_name")
         self.names_name.setGeometry(QRect(310, 260, 301, 32))
@@ -174,12 +176,27 @@ class Ui_MMMAudioExporter(object):
         self.stackedWidget.addWidget(self.build_options)
         self.extras = QWidget()
         self.extras.setObjectName(u"extras")
+        
+        
         self.resource_line = QLineEdit(self.extras)
         self.resource_line.setObjectName(u"resource_line")
-        self.resource_line.setGeometry(QRect(150, 110, 491, 32))
+        self.resource_line.setGeometry(QRect(150, 110, 350, 32))
+        
+        self.resource_browse = QPushButton(self.extras)
+        self.resource_browse.setObjectName(u"resource_browse")
+        self.resource_browse.setGeometry(QRect(530, 110, 88, 34))
+        self.resource_browse.clicked.connect(self.pick_resources)
+        
         self.gui_line = QLineEdit(self.extras)
         self.gui_line.setObjectName(u"gui_line")
-        self.gui_line.setGeometry(QRect(150, 200, 481, 32))
+        self.gui_line.setGeometry(QRect(150, 200, 350, 32))
+        
+        self.gui_browse = QPushButton(self.extras)
+        self.gui_browse.setObjectName(u"gui_browse")
+        self.gui_browse.setGeometry(QRect(530, 200, 88, 34))
+        self.gui_browse.clicked.connect(self.pick_gui)
+        
+        
         self.extras_next = QPushButton(self.extras)
         self.extras_next.setObjectName(u"extras_next")
         self.extras_next.setGeometry(QRect(590, 350, 88, 34))
@@ -247,7 +264,54 @@ class Ui_MMMAudioExporter(object):
         self.instrument_yes.toggle()
 
         QMetaObject.connectSlotsByName(MMMAudioExporter)
+        
+        self.package_abs_dir = None
     # setupUi
+
+    def file_pick_graph(self):
+        if self.package_abs_dir:
+            a, b = QFileDialog(self.stackedWidget).getOpenFileName(dir=self.package_abs_dir)
+        else:
+            a, b = QFileDialog(self.stackedWidget).getOpenFileName()
+        split = a.split("/")
+        name = split[len(split) - 1]
+        name = name.split(".")[0]
+        self.names_graph.setText(name)
+        pass
+
+    def file_pick_package(self):
+        
+        a = QFileDialog(self.stackedWidget).getExistingDirectory()
+        name = os.path.relpath(a, start=os.getcwd())
+        self.package_abs_dir = a
+        name = name.replace("/", ".")
+        self.names_package.setText(name) 
+      
+        pass
+
+    def pick_gui(self):
+        if self.package_abs_dir:
+            a, b = QFileDialog(self.stackedWidget).getOpenFileName(dir=self.package_abs_dir)
+        else:
+            a, b = QFileDialog(self.stackedWidget).getOpenFileName()
+        
+        path = os.path.relpath(a, start=os.getcwd())
+        
+        self.gui_line.setText(path)
+        
+        pass
+
+    def pick_resources(self):
+        a, b = QFileDialog(self.stackedWidget).getOpenFileNames()
+        res = []
+        for path in a:
+            res.append(os.path.relpath(path, start=os.getcwd()))
+        
+        res = ",".join(res)
+        
+        self.resource_line.setText(res)
+        
+        pass
 
     def build(self):
         
@@ -371,7 +435,10 @@ class Ui_MMMAudioExporter(object):
         self.build_button.setText(QCoreApplication.translate("MMMAudioExporter", u"Build", None))
         self.label_15.setText(QCoreApplication.translate("MMMAudioExporter", u"Press build to start, this may take some time.", None))
         self.label_11.setText(QCoreApplication.translate("MMMAudioExporter", u"All targets successfully exported, you may now close the window.", None))
+        self.resource_browse.setText(QCoreApplication.translate("MMMAudioExporter", u"Browse...", None))
+        self.gui_browse.setText(QCoreApplication.translate("MMMAudioExporter", u"Browse...", None))
 # retranslateUi
+
 
 
 class MainWindow(QMainWindow):
