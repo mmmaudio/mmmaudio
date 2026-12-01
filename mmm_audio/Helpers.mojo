@@ -1,3 +1,6 @@
+from mmm_audio import *
+from emberjson import Value, Object
+import emberjson as ej
 
 struct SpeakerHelper(Movable, Copyable):
 
@@ -20,13 +23,15 @@ struct SpeakerHelper(Movable, Copyable):
         """
         var array : List[MFloat[2]]= []
         try:
-            var json = Python.import_module("mmm_python.Helpers")
+            var json = Path(path).read_text()
             
-            var loaded_array = json.SpeakerHelper.load_array(path)
+            var loaded_array = from_json[ej.Array](json)
         
             for speaker in loaded_array:
-                array.append(MFloat[2](Float64(py=speaker[0]), Float64(py=speaker[1])))
+                array.append(MFloat[2](speaker[0].float(), speaker[1].float()))
             
         except:
             print("There was an error when loading the VBAP3D array.")
         return array^
+    
+
