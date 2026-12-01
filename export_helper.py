@@ -109,6 +109,11 @@ class Ui_MMMAudioExporter(object):
         self.vcv.setObjectName(u"vcv")
 
         self.verticalLayout_2.addWidget(self.vcv)
+        
+        self.standalone = QCheckBox(self.verticalLayoutWidget)
+        self.standalone.setObjectName(u"standalone")
+
+        self.verticalLayout_2.addWidget(self.standalone)
 
         self.label = QLabel(self.build_options)
         self.label.setObjectName(u"label")
@@ -373,7 +378,8 @@ class Ui_MMMAudioExporter(object):
                  plugin_formats.append("Clap")
             if self.au.isChecked():
                  plugin_formats.append("AU")
-            
+            if self.standalone.isChecked():
+                plugin_formats.append("Standalone")
             export_plugin(
                 graph_name=self.names_graph.text(),
                 package_name=self.names_package.text(),
@@ -437,6 +443,7 @@ class Ui_MMMAudioExporter(object):
         self.label_11.setText(QCoreApplication.translate("MMMAudioExporter", u"All targets successfully exported, you may now close the window.", None))
         self.resource_browse.setText(QCoreApplication.translate("MMMAudioExporter", u"Browse...", None))
         self.gui_browse.setText(QCoreApplication.translate("MMMAudioExporter", u"Browse...", None))
+        self.standalone.setText(QCoreApplication.translate("MMMAudioExporter", u"Standalone", None))
 # retranslateUi
 
 
