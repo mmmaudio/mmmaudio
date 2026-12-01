@@ -18,7 +18,7 @@ class SpeakerHelper:
         """
         Saves an array of speaker positions in azimuths as a JSON file.
         Arugments:
-            array: A list, or list of lists/tuples, of azimuth values for speaker positions.
+            array: A list, or list of lists/tuples, of azimuth/azimuth height/xy/or xyz values for speaker positions.
             path: The path to save the array to.
             to_radians: If True, converts the incoming array from degrees to radians.
         """
@@ -249,11 +249,15 @@ class SpeakerHelper:
 
             if len(speaker) == 2:
                 dist = math.hypot(speaker[0], speaker[1])
-                az = math.atan2(speaker[1], speaker[2])
+                az = math.atan2(speaker[1], speaker[0])
                 out.append([az, dist])
 
             elif len(speaker) == 3:
+                dist = math.sqrt((speaker[0] * speaker[0]) + (speaker[1] * speaker[1]) + (speaker[2] * speaker[2]) )
+                az = math.atan2(speaker[2], speaker[0])
+                ht = math.asin(speaker[1]/dist)
                 
+                out.append([az, ht, dist])
                 pass
             else:
                 raise ValueError("Speakers must be in 2D or 3D coordinates")
