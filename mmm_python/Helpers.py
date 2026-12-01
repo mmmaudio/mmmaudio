@@ -73,9 +73,6 @@ class SpeakerHelper:
             [[cos(x[0]) * cos(x[1]), sin(x[0]) * cos(x[1]), sin(x[1])] for x in array]
         )
 
-        # for speaker in speaker_positions:
-        #   speaker_uvs.append([(sin(speaker[0])) * cos(speaker[1]), sin(speaker[1])])
-
         qhull = ConvexHull(speaker_vectors)
         qhull.simplices
         triplets = []
