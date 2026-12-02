@@ -11,7 +11,7 @@ struct VectorBasePanning3D(Movable, Copyable):
     var pos: List[Float64]
     var mouse: Bool
     var vbap: VBAP3D[11, 16]
-    
+
     def __init__(out self, world: World):
         self.world = world
         self.dust = Dust[1](world)
@@ -24,7 +24,7 @@ struct VectorBasePanning3D(Movable, Copyable):
         self.mouse = False
         
         comptime degrees_to_radians = pi/180
-        # A 7.1.4 Dolby Atmos array
+        # A 7.1.4 Dolby Atmos array. Speaker positions are azimuth/height pairs in radians with (0, 0) being directly in front of the listener at head level. Negative azimuth values rotate counter clockwise and positive values rotate clockwise. Negative height values are below head level and positive are above head level.
         var speaker_array : Array[MFloat[2], 11] = [
             MFloat[2](0.0, 0),#Center
             MFloat[2](25 * degrees_to_radians, 0),# L
