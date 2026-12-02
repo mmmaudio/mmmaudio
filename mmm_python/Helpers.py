@@ -54,6 +54,8 @@ class SpeakerHelper:
 
         return speaker_array
 
+   
+
     @staticmethod
     def show_3d_array(array: list[list], az_in_radians: bool = True):
         """
@@ -124,19 +126,38 @@ class SpeakerHelper:
         plt.show()
 
     @staticmethod
-    def show_2d_array(array: list, equidistant: bool = True):
+    def show_2d_array(array: list, az_in_radians: bool = True):
         import matplotlib.pyplot as plt
 
         fig, axis = plt.subplots()
         x = []
         y = []
 
-        for az in array:
-            x.append(sin(az))
-            y.append(cos(az))
+        if not isinstance(array[0], list):
+            for az in array:
+                x.append(sin(az))
+                y.append(cos(az))
 
-        for i in range(len(x)):
-            axis.text(x[i] + 0.025, y[i] + 0.005, str(i))
+            for i in range(len(x)):
+                axis.text(x[i] + 0.025, y[i] + 0.005, str(i))
+
+        else:
+            
+            if az_in_radians:
+                for az_dist in array:
+                    
+                    az = az_dist[0]
+                    dist = az_dist[1]
+
+                    px = sin(az)
+                    py = cos(az)
+                
+                    x.append(px * dist)
+                    y.append(py * dist)
+            else:
+                for xy in array:
+                    x.append(xy[0])
+                    y.append(xy[1])
 
         axis.text(-0.05, -0.05, "\u2191", fontsize=32)
         axis.scatter(x, y)
