@@ -1,11 +1,22 @@
 
 import os
 import sys
+
+# Make the repository root importable when this file is run directly.
+_project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _project_root not in sys.path:
+    sys.path.insert(0, _project_root)
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QLabel, QCheckBox, QWidget, QVBoxLayout
-from Exporters.VCVExporter.export_vcv import export_vcv 
-from Exporters.SCExporter.export_sc import export_sc
-from Exporters.PluginExporter.export_plugin import export_plugin 
+try:
+    from .VCVExporter.export_vcv import export_vcv
+    from .SCExporter.export_sc import export_sc
+    from .PluginExporter.export_plugin import export_plugin
+except ImportError:
+    from Exporters.VCVExporter.export_vcv import export_vcv
+    from Exporters.SCExporter.export_sc import export_sc
+    from Exporters.PluginExporter.export_plugin import export_plugin
 
 
 
@@ -46,30 +57,30 @@ class Ui_MMMAudioExporter(object):
         self.names.setObjectName(u"names")
         self.names_package = QLineEdit(self.names)
         self.names_package.setObjectName(u"names_package")
-        self.names_package.setGeometry(QRect(140, 100, 381, 32))
+        self.names_package.setGeometry(QRect(140, 90, 381, 32))
         self.names_graph = QLineEdit(self.names)
         self.names_graph.setObjectName(u"names_graph")
-        self.names_graph.setGeometry(QRect(140, 180, 381, 32))
+        self.names_graph.setGeometry(QRect(140, 150, 381, 32))
         self.label_2 = QLabel(self.names)
         self.label_2.setObjectName(u"label_2")
-        self.label_2.setGeometry(QRect(30, 100, 111, 21))
+        self.label_2.setGeometry(QRect(30, 93, 111, 21))
         self.label_3 = QLabel(self.names)
         self.label_3.setObjectName(u"label_3")
-        self.label_3.setGeometry(QRect(30, 180, 101, 21))
+        self.label_3.setGeometry(QRect(30, 153, 101, 21))
         self.names_package_browse = QPushButton(self.names)
         self.names_package_browse.setObjectName(u"names_package_browse")
-        self.names_package_browse.setGeometry(QRect(530, 100, 88, 34))
+        self.names_package_browse.setGeometry(QRect(530, 90, 88, 32))
         self.names_package_browse.clicked.connect(self.file_pick_package)
         self.names_graph_browse = QPushButton(self.names)
         self.names_graph_browse.setObjectName(u"names_graph_browse")
-        self.names_graph_browse.setGeometry(QRect(530, 180, 88, 34))
+        self.names_graph_browse.setGeometry(QRect(530, 150, 88, 32))
         self.names_graph_browse.clicked.connect(self.file_pick_graph)
         self.names_name = QLineEdit(self.names)
         self.names_name.setObjectName(u"names_name")
-        self.names_name.setGeometry(QRect(310, 260, 301, 32))
+        self.names_name.setGeometry(QRect(280, 280, 340, 32))
         self.label_4 = QLabel(self.names)
         self.label_4.setObjectName(u"label_4")
-        self.label_4.setGeometry(QRect(30, 260, 251, 31))
+        self.label_4.setGeometry(QRect(30, 280, 251, 31))
         self.names_next = QPushButton(self.names)
         self.names_next.setObjectName(u"names_next")
         self.names_next.setGeometry(QRect(590, 350, 88, 34))
@@ -192,13 +203,18 @@ class Ui_MMMAudioExporter(object):
         self.resource_browse.setGeometry(QRect(530, 110, 88, 34))
         self.resource_browse.clicked.connect(self.pick_resources)
         
-        self.gui_line = QLineEdit(self.extras)
-        self.gui_line.setObjectName(u"gui_line")
-        self.gui_line.setGeometry(QRect(150, 200, 350, 32))
+        # Select the gui file to use
+        self.label_13 = QLabel(self.names)
+        self.label_13.setObjectName(u"label_13")
+        self.label_13.setGeometry(QRect(30, 220, 111, 18))
         
-        self.gui_browse = QPushButton(self.extras)
+        self.gui_line = QLineEdit(self.names)
+        self.gui_line.setObjectName(u"gui_line")
+        self.gui_line.setGeometry(QRect(140, 210, 380, 32))
+        
+        self.gui_browse = QPushButton(self.names)
         self.gui_browse.setObjectName(u"gui_browse")
-        self.gui_browse.setGeometry(QRect(530, 200, 88, 34))
+        self.gui_browse.setGeometry(QRect(530, 210, 88, 32))
         self.gui_browse.clicked.connect(self.pick_gui)
         
         
@@ -208,9 +224,7 @@ class Ui_MMMAudioExporter(object):
         self.label_12 = QLabel(self.extras)
         self.label_12.setObjectName(u"label_12")
         self.label_12.setGeometry(QRect(30, 110, 121, 18))
-        self.label_13 = QLabel(self.extras)
-        self.label_13.setObjectName(u"label_13")
-        self.label_13.setGeometry(QRect(30, 210, 111, 18))
+        
         self.label_14 = QLabel(self.extras)
         self.label_14.setObjectName(u"label_14")
         self.label_14.setGeometry(QRect(30, 40, 341, 18))
@@ -281,7 +295,11 @@ class Ui_MMMAudioExporter(object):
         split = a.split("/")
         name = split[len(split) - 1]
         name = name.split(".")[0]
+        path = os.path.relpath(a, start=os.getcwd())
+        path = path.split(".")[0]
+        self.gui_line.setText(path + ".py")
         self.names_graph.setText(name)
+        self.names_name.setText(name)
         pass
 
     def file_pick_package(self):
