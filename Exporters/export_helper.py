@@ -95,7 +95,8 @@ class Ui_MMMAudioExporter(object):
         self.verticalLayoutWidget.setGeometry(QRect(30, 80, 171, 171))
         self.verticalLayout_2 = QVBoxLayout(self.verticalLayoutWidget)
         self.verticalLayout_2.setObjectName(u"verticalLayout_2")
-        self.verticalLayout_2.setContentsMargins(0, 0, 0, 0)
+        # self.verticalLayout_2.setGeometry(QRect(0, 40, 180, 300))
+        # self.verticalLayout_2.setContentsMargins(0, 0, 0, 0)
         self.vst = QCheckBox(self.verticalLayoutWidget)
         self.vst.setObjectName(u"vst")
 
@@ -134,7 +135,8 @@ class Ui_MMMAudioExporter(object):
         self.build_options_next.setGeometry(QRect(590, 350, 88, 34))
         self.verticalLayoutWidget_2 = QWidget(self.build_options)
         self.verticalLayoutWidget_2.setObjectName(u"verticalLayoutWidget_2")
-        self.verticalLayoutWidget_2.setGeometry(QRect(230, 80, 160, 61))
+        self.verticalLayoutWidget_2.setGeometry(QRect(230, 70, 160, 61))
+        self.verticalLayoutWidget_2.setContentsMargins(0, 0, 0, 0)
         self.verticalLayout_3 = QVBoxLayout(self.verticalLayoutWidget_2)
         self.verticalLayout_3.setObjectName(u"verticalLayout_3")
         self.verticalLayout_3.setContentsMargins(0, 0, 0, 0)
@@ -153,7 +155,7 @@ class Ui_MMMAudioExporter(object):
         self.label_6.setGeometry(QRect(230, 50, 431, 18))
         self.verticalLayoutWidget_3 = QWidget(self.build_options)
         self.verticalLayoutWidget_3.setObjectName(u"verticalLayoutWidget_3")
-        self.verticalLayoutWidget_3.setGeometry(QRect(230, 190, 160, 61))
+        self.verticalLayoutWidget_3.setGeometry(QRect(230, 165, 160, 61))
         self.verticalLayout_4 = QVBoxLayout(self.verticalLayoutWidget_3)
         self.verticalLayout_4.setObjectName(u"verticalLayout_4")
         self.verticalLayout_4.setContentsMargins(0, 0, 0, 0)
@@ -169,10 +171,10 @@ class Ui_MMMAudioExporter(object):
 
         self.label_7 = QLabel(self.build_options)
         self.label_7.setObjectName(u"label_7")
-        self.label_7.setGeometry(QRect(230, 160, 431, 18))
+        self.label_7.setGeometry(QRect(230, 145, 431, 18))
         self.verticalLayoutWidget_4 = QWidget(self.build_options)
         self.verticalLayoutWidget_4.setObjectName(u"verticalLayoutWidget_4")
-        self.verticalLayoutWidget_4.setGeometry(QRect(230, 300, 160, 61))
+        self.verticalLayoutWidget_4.setGeometry(QRect(230, 260, 160, 61))
         self.verticalLayout_5 = QVBoxLayout(self.verticalLayoutWidget_4)
         self.verticalLayout_5.setObjectName(u"verticalLayout_5")
         self.verticalLayout_5.setContentsMargins(0, 0, 0, 0)
@@ -186,9 +188,10 @@ class Ui_MMMAudioExporter(object):
 
         self.verticalLayout_5.addWidget(self.instrument_no)
 
+        # As instrument label
         self.label_10 = QLabel(self.build_options)
         self.label_10.setObjectName(u"label_10")
-        self.label_10.setGeometry(QRect(230, 270, 431, 18))
+        self.label_10.setGeometry(QRect(230, 240, 431, 18))
         self.stackedWidget.addWidget(self.build_options)
         self.extras = QWidget()
         self.extras.setObjectName(u"extras")
