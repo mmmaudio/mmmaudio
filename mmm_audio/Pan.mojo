@@ -1008,3 +1008,4 @@ struct VBAP3D[num_speakers: Int, simd_out_size: Int](Movable, Copyable):
         gain_factors[Int(self.active_triplet[2])] = self.active_gain_factors[2]
         
         return gain_factors * sample
+
