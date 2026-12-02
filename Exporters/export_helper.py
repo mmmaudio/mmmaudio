@@ -251,7 +251,7 @@ class Ui_MMMAudioExporter(object):
         self.build_page.setObjectName(u"build_page")
         self.build_button = QPushButton(self.build_page)
         self.build_button.setObjectName(u"build_button")
-        self.build_button.setGeometry(QRect(570, 350, 88, 34))
+        self.build_button.setGeometry(QRect(590, 350, 88, 34))
         self.label_15 = QLabel(self.build_page)
         self.label_15.setObjectName(u"label_15")
         self.label_15.setGeometry(QRect(90, 60, 491, 18))
@@ -285,7 +285,24 @@ class Ui_MMMAudioExporter(object):
         QMetaObject.connectSlotsByName(MMMAudioExporter)
         
         self.package_abs_dir = None
+        
+        for page in [self.build_page, self.build_options, self.vcv_options, self.extras, self.names, self.page]:
+            
+            back_button = QPushButton(page)
+            # back_button.setObjectName(u"build_options_next")
+            back_button.setGeometry(QRect(480, 350, 88, 34))
+            back_button.clicked.connect(self.back)
+            back_button.setText("Back")
+            
+            pass
     # setupUi
+
+    def back(self):
+        if self.stackedWidget.currentIndex() != 0:
+            self.stackedWidget.setCurrentIndex(self.stackedWidget.currentIndex() - 1)
+            if not self.vcv.isChecked() and self.stackedWidget.currentIndex() == 3:
+                self.stackedWidget.setCurrentIndex(2)
+        pass
 
     def file_pick_graph(self):
         if self.package_abs_dir:
