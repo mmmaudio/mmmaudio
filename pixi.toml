@@ -34,7 +34,7 @@ depends-on = ["unit_tests_mojo", "unit_tests_python", "test_building","validate_
 cmd = "mkdocs serve"
 
 [tasks]
-export_graph = "python ./export_helper.py"
+export_graph = "python ./Exporters/export_helper.py"
 
 [dependencies]
 mojo = ">=1.0.0,<2"
