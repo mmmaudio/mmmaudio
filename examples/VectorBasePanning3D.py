@@ -1,14 +1,11 @@
 """
-An example of Vector Base Amplitude Panning. Inclues a 4 channel speaker array example where speakers are placed at azimuths of -55, 55, -110, and 110 degrees. Also includes a 7-channel surround sound example.
-
-The position of the audio source is controlled by the mouse. The corners of the screen are positioned directly on top of the speakers.
+An example of 3D Vector Base Amplitude Panning using VBAP3D. This example is for a 7.1.4 Dolby Atmos surround sound array. The source's position is expressed in azimuth/height pairs in radians; where (0, 0) is directly in front of the listener at head level, negative azimuth values move the source counter clockwise, positive azimuth values move the source clockwise, negative height values move the source below head level, and positive height values move the source above head level.
 """
 
 from mmm_python import *
 from math import pi
-# instantiate and load the graph
-mmm_audio = MMMAudio(128, num_output_channels=11, graph_name="VectorBasePanning3D", package_name="examples")
 
+mmm_audio = MMMAudio(128, num_output_channels=11, graph_name="VectorBasePanning3D", package_name="examples")
 
 mmm_audio.start_audio()
 degrees_to_radians = pi/180
@@ -16,11 +13,6 @@ degrees_to_radians = pi/180
 mmm_audio.send_float("az", -0.45 * pi)
 mmm_audio.send_float("ht", -0.2 * 2 * pi)
 mmm_audio.send_float("az", -0.25  * pi)
-# mmm_audio.send_float("az", 0.375 * 2 * pi)
-# mmm_audio.send_float("az", 0.5 * 2 * pi)
-# mmm_audio.send_float("az", 0.625 * 2 * pi)
-# mmm_audio.send_float("az", 0.75 * 2 * pi)
-# mmm_audio.send_float("az", 0.875 * 2 * pi)
 mmm_audio.send_float("az", 185 * degrees_to_radians + (1.0 * pi))
 
 
