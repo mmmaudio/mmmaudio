@@ -57,6 +57,7 @@ class Ui_MMMAudioExporter(object):
         self.back_button.setGeometry(QRect(480, 370, 88, 32))
         self.back_button.clicked.connect(self.back)
         self.back_button.setText("Back")
+        self.back_button.hide()
         
         self.next_button = QPushButton(MMMAudioExporter)
         self.next_button.setGeometry(QRect(570, 370, 88, 32))
@@ -326,6 +327,14 @@ class Ui_MMMAudioExporter(object):
             self.stackedWidget.setCurrentIndex(self.stackedWidget.currentIndex() - 1)
             if not self.vcv.isChecked() and self.stackedWidget.currentIndex() == 3:
                 self.stackedWidget.setCurrentIndex(2)
+        
+        if self.stackedWidget.currentIndex() == 0:
+            self.back_button.hide()
+        else:
+            self.back_button.show()
+        
+        if self.stackedWidget.currentIndex() != 5:
+            self.next_button.show()
         pass
 
     def next(self):
@@ -333,6 +342,14 @@ class Ui_MMMAudioExporter(object):
             self.stackedWidget.setCurrentIndex(self.stackedWidget.currentIndex() + 1)
             if not self.vcv.isChecked() and self.stackedWidget.currentIndex() == 3:
                 self.stackedWidget.setCurrentIndex(4)
+        
+        if self.stackedWidget.currentIndex() == 0:
+                    self.back_button.hide()
+        else:
+            self.back_button.show()
+        
+        if self.stackedWidget.currentIndex() == 5:
+            self.next_button.hide()
 
     def file_pick_graph(self):
         if self.package_abs_dir:
