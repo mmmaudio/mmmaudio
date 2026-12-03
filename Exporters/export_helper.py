@@ -8,7 +8,7 @@ if _project_root not in sys.path:
     sys.path.insert(0, _project_root)
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QLabel, QCheckBox, QWidget, QVBoxLayout
+from PySide6.QtWidgets import QApplication, QFileDialog, QFrame, QMainWindow, QLabel, QCheckBox, QWidget, QVBoxLayout
 try:
     from .VCVExporter.export_vcv import export_vcv
     from .SCExporter.export_sc import export_sc
@@ -48,12 +48,26 @@ class Ui_MMMAudioExporter(object):
         if not MMMAudioExporter.objectName():
             MMMAudioExporter.setObjectName(u"MMMAudioExporter")
         MMMAudioExporter.resize(712, 431)
-
+        
+        frame_weight = 1
+        
+        self.back_button = QPushButton(MMMAudioExporter)
+        self.back_button.setGeometry(QRect(480, 370, 88, 34))
+        self.back_button.clicked.connect(self.back)
+        self.back_button.setText("Back")
+        
+        self.next_button = QPushButton(MMMAudioExporter)
+        self.next_button.setGeometry(QRect(570, 370, 88, 34))
+        self.next_button.clicked.connect(self.next)
+        self.next_button.setText("Next")
 
         self.stackedWidget = QStackedWidget(MMMAudioExporter)
         self.stackedWidget.setObjectName(u"stackedWidget")
-        self.stackedWidget.setGeometry(QRect(0, 10, 701, 411))
-        self.names = QWidget()
+        self.stackedWidget.setGeometry(QRect(10, 10, 690, 340))
+        self.names = QFrame()
+        self.names.setFrameShape(QFrame.Shape.Panel)
+        self.names.setFrameShadow(QFrame.Shadow.Sunken)
+        self.names.setLineWidth(frame_weight)
         self.names.setObjectName(u"names")
         self.names_package = QLineEdit(self.names)
         self.names_package.setObjectName(u"names_package")
@@ -88,7 +102,10 @@ class Ui_MMMAudioExporter(object):
         self.label_5.setObjectName(u"label_5")
         self.label_5.setGeometry(QRect(30, 40, 411, 18))
         self.stackedWidget.addWidget(self.names)
-        self.build_options = QWidget()
+        self.build_options = QFrame()
+        self.build_options.setFrameShape(QFrame.Shape.Panel)
+        self.build_options.setFrameShadow(QFrame.Shadow.Sunken)
+        self.build_options.setLineWidth(frame_weight)
         self.build_options.setObjectName(u"build_options")
         self.verticalLayoutWidget = QWidget(self.build_options)
         self.verticalLayoutWidget.setObjectName(u"verticalLayoutWidget")
@@ -193,7 +210,10 @@ class Ui_MMMAudioExporter(object):
         self.label_10.setObjectName(u"label_10")
         self.label_10.setGeometry(QRect(230, 240, 431, 18))
         self.stackedWidget.addWidget(self.build_options)
-        self.extras = QWidget()
+        self.extras = QFrame()
+        self.extras.setFrameShape(QFrame.Shape.Panel)
+        self.extras.setFrameShadow(QFrame.Shadow.Sunken)
+        self.extras.setLineWidth(frame_weight)
         self.extras.setObjectName(u"extras")
         
         
@@ -232,7 +252,10 @@ class Ui_MMMAudioExporter(object):
         self.label_14.setObjectName(u"label_14")
         self.label_14.setGeometry(QRect(30, 40, 341, 18))
         self.stackedWidget.addWidget(self.extras)
-        self.vcv_options = QWidget()
+        self.vcv_options = QFrame()
+        self.vcv_options.setFrameShape(QFrame.Shape.Panel)
+        self.vcv_options.setFrameShadow(QFrame.Shadow.Sunken)
+        self.vcv_options.setLineWidth(frame_weight)
         self.vcv_options.setObjectName(u"vcv_options")
         self.input_names = QLineEdit(self.vcv_options)
         self.input_names.setObjectName(u"input_names")
@@ -250,16 +273,22 @@ class Ui_MMMAudioExporter(object):
         self.vcv_next.setObjectName(u"vcv_next")
         self.vcv_next.setGeometry(QRect(590, 350, 88, 34))
         self.stackedWidget.addWidget(self.vcv_options)
-        self.build_page = QWidget()
+        self.build_page = QFrame()
+        self.build_page.setFrameShape(QFrame.Shape.Panel)
+        self.build_page.setFrameShadow(QFrame.Shadow.Sunken)
+        self.build_page.setLineWidth(frame_weight)
         self.build_page.setObjectName(u"build_page")
         self.build_button = QPushButton(self.build_page)
         self.build_button.setObjectName(u"build_button")
-        self.build_button.setGeometry(QRect(590, 350, 88, 34))
+        self.build_button.setGeometry(QRect(600//2, 350//2, 88, 34))
         self.label_15 = QLabel(self.build_page)
         self.label_15.setObjectName(u"label_15")
-        self.label_15.setGeometry(QRect(90, 60, 491, 18))
+        self.label_15.setGeometry(QRect(200, 145, 491, 18))
         self.stackedWidget.addWidget(self.build_page)
-        self.page = QWidget()
+        self.page = QFrame()
+        self.page.setFrameShape(QFrame.Shape.Panel)
+        self.page.setFrameShadow(QFrame.Shadow.Sunken)
+        self.page.setLineWidth(frame_weight)
         self.page.setObjectName(u"page")
         self.label_11 = QLabel(self.page)
         self.label_11.setObjectName(u"label_11")
@@ -289,16 +318,6 @@ class Ui_MMMAudioExporter(object):
         
         self.package_abs_dir = None
         
-        for page in [self.build_page, self.build_options, self.vcv_options, self.extras, self.names, self.page]:
-            
-            back_button = QPushButton(page)
-            # back_button.setObjectName(u"build_options_next")
-            back_button.setGeometry(QRect(480, 350, 88, 34))
-            back_button.clicked.connect(self.back)
-            back_button.setText("Back")
-            
-            pass
-    # setupUi
 
     def back(self):
         if self.stackedWidget.currentIndex() != 0:
@@ -306,6 +325,12 @@ class Ui_MMMAudioExporter(object):
             if not self.vcv.isChecked() and self.stackedWidget.currentIndex() == 3:
                 self.stackedWidget.setCurrentIndex(2)
         pass
+
+    def next(self):
+        if self.stackedWidget.currentIndex() != 5:
+            self.stackedWidget.setCurrentIndex(self.stackedWidget.currentIndex() + 1)
+            if not self.vcv.isChecked() and self.stackedWidget.currentIndex() == 3:
+                self.stackedWidget.setCurrentIndex(4)
 
     def file_pick_graph(self):
         if self.package_abs_dir:
