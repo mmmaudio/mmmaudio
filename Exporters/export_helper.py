@@ -50,6 +50,8 @@ class Ui_MMMAudioExporter(object):
         MMMAudioExporter.resize(712, 431)
         
         frame_weight = 1
+        top = 40
+        
         
         self.back_button = QPushButton(MMMAudioExporter)
         self.back_button.setGeometry(QRect(480, 370, 88, 32))
@@ -100,7 +102,7 @@ class Ui_MMMAudioExporter(object):
         self.names_next.setGeometry(QRect(590, 350, 88, 32))
         self.label_5 = QLabel(self.names)
         self.label_5.setObjectName(u"label_5")
-        self.label_5.setGeometry(QRect(30, 40, 411, 18))
+        self.label_5.setGeometry(QRect(30, top, 411, 18))
         self.stackedWidget.addWidget(self.names)
         self.build_options = QFrame()
         self.build_options.setFrameShape(QFrame.Shape.Panel)
@@ -146,7 +148,7 @@ class Ui_MMMAudioExporter(object):
 
         self.label = QLabel(self.build_options)
         self.label.setObjectName(u"label")
-        self.label.setGeometry(QRect(30, 50, 171, 18))
+        self.label.setGeometry(QRect(30, top, 171, 18))
         self.build_options_next = QPushButton(self.build_options)
         self.build_options_next.setObjectName(u"build_options_next")
         self.build_options_next.setGeometry(QRect(590, 350, 88, 32))
@@ -169,7 +171,7 @@ class Ui_MMMAudioExporter(object):
 
         self.label_6 = QLabel(self.build_options)
         self.label_6.setObjectName(u"label_6")
-        self.label_6.setGeometry(QRect(230, 50, 431, 18))
+        self.label_6.setGeometry(QRect(230, top, 431, 18))
         self.verticalLayoutWidget_3 = QWidget(self.build_options)
         self.verticalLayoutWidget_3.setObjectName(u"verticalLayoutWidget_3")
         self.verticalLayoutWidget_3.setGeometry(QRect(230, 165, 160, 61))
@@ -250,7 +252,7 @@ class Ui_MMMAudioExporter(object):
         
         self.label_14 = QLabel(self.extras)
         self.label_14.setObjectName(u"label_14")
-        self.label_14.setGeometry(QRect(30, 45, 341, 18))
+        self.label_14.setGeometry(QRect(30, top, 341, 18))
         self.stackedWidget.addWidget(self.extras)
         self.vcv_options = QFrame()
         self.vcv_options.setFrameShape(QFrame.Shape.Panel)
