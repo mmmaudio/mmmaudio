@@ -52,12 +52,12 @@ class Ui_MMMAudioExporter(object):
         frame_weight = 1
         
         self.back_button = QPushButton(MMMAudioExporter)
-        self.back_button.setGeometry(QRect(480, 370, 88, 34))
+        self.back_button.setGeometry(QRect(480, 370, 88, 32))
         self.back_button.clicked.connect(self.back)
         self.back_button.setText("Back")
         
         self.next_button = QPushButton(MMMAudioExporter)
-        self.next_button.setGeometry(QRect(570, 370, 88, 34))
+        self.next_button.setGeometry(QRect(570, 370, 88, 32))
         self.next_button.clicked.connect(self.next)
         self.next_button.setText("Next")
 
@@ -97,7 +97,7 @@ class Ui_MMMAudioExporter(object):
         self.label_4.setGeometry(QRect(30, 280, 251, 31))
         self.names_next = QPushButton(self.names)
         self.names_next.setObjectName(u"names_next")
-        self.names_next.setGeometry(QRect(590, 350, 88, 34))
+        self.names_next.setGeometry(QRect(590, 350, 88, 32))
         self.label_5 = QLabel(self.names)
         self.label_5.setObjectName(u"label_5")
         self.label_5.setGeometry(QRect(30, 40, 411, 18))
@@ -149,7 +149,7 @@ class Ui_MMMAudioExporter(object):
         self.label.setGeometry(QRect(30, 50, 171, 18))
         self.build_options_next = QPushButton(self.build_options)
         self.build_options_next.setObjectName(u"build_options_next")
-        self.build_options_next.setGeometry(QRect(590, 350, 88, 34))
+        self.build_options_next.setGeometry(QRect(590, 350, 88, 32))
         self.verticalLayoutWidget_2 = QWidget(self.build_options)
         self.verticalLayoutWidget_2.setObjectName(u"verticalLayoutWidget_2")
         self.verticalLayoutWidget_2.setGeometry(QRect(230, 70, 160, 61))
@@ -219,11 +219,11 @@ class Ui_MMMAudioExporter(object):
         
         self.resource_line = QLineEdit(self.extras)
         self.resource_line.setObjectName(u"resource_line")
-        self.resource_line.setGeometry(QRect(150, 110, 350, 32))
+        self.resource_line.setGeometry(QRect(150, 111, 370, 32))
         
         self.resource_browse = QPushButton(self.extras)
         self.resource_browse.setObjectName(u"resource_browse")
-        self.resource_browse.setGeometry(QRect(530, 110, 88, 34))
+        self.resource_browse.setGeometry(QRect(530, 110, 88, 32))
         self.resource_browse.clicked.connect(self.pick_resources)
         
         # Select the gui file to use
@@ -243,14 +243,14 @@ class Ui_MMMAudioExporter(object):
         
         self.extras_next = QPushButton(self.extras)
         self.extras_next.setObjectName(u"extras_next")
-        self.extras_next.setGeometry(QRect(590, 350, 88, 34))
+        self.extras_next.setGeometry(QRect(590, 350, 88, 32))
         self.label_12 = QLabel(self.extras)
         self.label_12.setObjectName(u"label_12")
-        self.label_12.setGeometry(QRect(30, 110, 121, 18))
+        self.label_12.setGeometry(QRect(30, 118, 121, 18))
         
         self.label_14 = QLabel(self.extras)
         self.label_14.setObjectName(u"label_14")
-        self.label_14.setGeometry(QRect(30, 40, 341, 18))
+        self.label_14.setGeometry(QRect(30, 45, 341, 18))
         self.stackedWidget.addWidget(self.extras)
         self.vcv_options = QFrame()
         self.vcv_options.setFrameShape(QFrame.Shape.Panel)
@@ -271,7 +271,7 @@ class Ui_MMMAudioExporter(object):
         self.label_9.setGeometry(QRect(30, 180, 101, 18))
         self.vcv_next = QPushButton(self.vcv_options)
         self.vcv_next.setObjectName(u"vcv_next")
-        self.vcv_next.setGeometry(QRect(590, 350, 88, 34))
+        self.vcv_next.setGeometry(QRect(590, 350, 88, 32))
         self.stackedWidget.addWidget(self.vcv_options)
         self.build_page = QFrame()
         self.build_page.setFrameShape(QFrame.Shape.Panel)
@@ -280,7 +280,7 @@ class Ui_MMMAudioExporter(object):
         self.build_page.setObjectName(u"build_page")
         self.build_button = QPushButton(self.build_page)
         self.build_button.setObjectName(u"build_button")
-        self.build_button.setGeometry(QRect(600//2, 350//2, 88, 34))
+        self.build_button.setGeometry(QRect(600//2, 350//2, 88, 32))
         self.label_15 = QLabel(self.build_page)
         self.label_15.setObjectName(u"label_15")
         self.label_15.setGeometry(QRect(200, 145, 491, 18))
