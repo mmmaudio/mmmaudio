@@ -26,7 +26,7 @@
             
         },
         {
-            "label": "MMMAudio: Create PyInstaller Template from Mojo Graph",
+            "label": "MMMAudio: (PyInstaller) Create Template",
             "type": "shell",
             "command": "pixi",
             "args": [
@@ -36,7 +36,7 @@
             "problemMatcher": []
         },
         {
-            "label": "MMMAudio: Create Executable with PyInstaller",
+            "label": "MMMAudio: (PyInstaller) Create Executable",
             "type": "shell",
             "command": "pixi",
             "args": [
