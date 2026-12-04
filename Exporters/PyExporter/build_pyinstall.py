@@ -34,7 +34,7 @@ def main():
         ])
     elif sys.platform == "darwin":
         PyInstaller.__main__.run([
-            "--onefile",
+            "--onedir",
             "--clean",
             "--windowed",
             "--paths=.pixi/envs/default/lib",
