@@ -140,7 +140,7 @@ class MMMAudio:
         graph_name: str = "FeedbackDelays",
         package_name: str = "examples",
         audio_init_timeout: float = 10.0,
-        precompiled: None | tuple[str, str] = None
+        release: None | tuple[str, str] = None
     ):
         self.ctx = mp.get_context("spawn")
 
@@ -161,7 +161,7 @@ class MMMAudio:
         self.command_queue = self.ctx.Queue()
         self.response_queue = self.ctx.Queue()
         self.sample_rate = self.ctx.Value(ctypes.c_int, 0)
-        self.precompiled = precompiled
+        self.release = release
         # Shared values for real-time parameter control
         self.shared_float_params = {}
         self.shared_int_params = {}
@@ -279,7 +279,7 @@ class MMMAudio:
                 self.command_queue,
                 self.response_queue,
                 self.sample_rate,
-                self.precompiled
+                self.release
             )
         )
         self.process.start()
@@ -548,7 +548,7 @@ class MMMAudio:
         command_queue,
         response_queue,
         sample_rate_value,
-        precompiled : None | tuple[str, str] = None
+        release : None | tuple[str, str] = None
     ):
         """
         Main function for the audio process.
@@ -574,11 +574,11 @@ class MMMAudio:
             # =========================================================================
             # Initialize Mojo bridge - PortAudio lives entirely on the Mojo side
             # =========================================================================
-            if not precompiled:
+            if not release:
                 compiled = MMMAudio.compile(graph_name, package_name)
             else:
                 from mmm_python.graph_bridge import load_extension, ENGINE_NAME
-                compiled = load_extension(ENGINE_NAME, precompiled[0]), precompiled[1]
+                compiled = load_extension(ENGINE_NAME, release[0]), release[1]
             if compiled is None:
                 raise RuntimeError(
                     f"could not compile graph '{graph_name}' from package '{package_name}'"
