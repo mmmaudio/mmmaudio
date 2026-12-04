@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QApplication, QWidget, QVBoxLayout, QCheckBox
 app = QApplication([])
 
 def main():
-    mmm_audio = MMMAudio(128, in_device="pulse", out_device="pulse", graph_name="FM4", package_name="examples")
+    mmm_audio = MMMAudio(128, graph_name="FM4", package_name="examples")
     mmm_audio.start_audio()
 
     sliders = []
