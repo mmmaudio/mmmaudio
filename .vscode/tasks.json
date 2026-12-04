@@ -44,6 +44,16 @@
                 "build_pyinstall"
             ],
             "problemMatcher": []
+        },
+        {
+            "label": "MMMAudio: (PyInstaller) Rebuild Binaries",
+            "type": "shell",
+            "command": "pixi",
+            "args": [
+                "run",
+                "rebuild_bins"
+            ],
+            "problemMatcher": []
         }
     ]
 }

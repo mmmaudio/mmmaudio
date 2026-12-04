@@ -7,6 +7,7 @@ sys.path.append(str(Path(__file__).resolve().parent.parent.parent))
 from mmm_python import *
 
 def main():
+
     q1 = input("Graph Name: ")
     q2 = input("Package Name: ")
     q3 = input("Installation path: ")
@@ -18,7 +19,6 @@ def main():
     Path(q3 + "/bin").mkdir(parents=True, exist_ok=True)
     engine, graph = MMMAudio.compile(q1, q2)
 
-    print(engine.__file__, graph)
 
     shutil.copy2(engine.__file__, q3 + "/bin")
     shutil.copy2(graph, q3 + "/bin")
@@ -83,7 +83,11 @@ if __name__ == "__main__":
 
     pyinstaller_settings = {
         "engine_path": str(Path(__file__).resolve().parent.parent.parent) + f"/{q3}/bin/" + split_engine,
+        "engine_filename": split_engine,
         "graph_path": str(Path(__file__).resolve().parent.parent.parent) + f"/{q3}/bin/" + split_graph,
+        "graph_filename": split_graph,
+        "graph": q1,
+        "package": q2
     }
 
 

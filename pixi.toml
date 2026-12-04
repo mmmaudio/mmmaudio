@@ -38,6 +38,7 @@ cmd = "mkdocs serve"
 
 create_template = "python ./Exporters/PyExporter/format_pyinstall.py"
 build_pyinstall = "python ./Exporters/PyExporter/build_pyinstall.py"
+rebuild_bins = "python ./Exporters/PyExporter/rebuild_bins.py"
 
 [dependencies]
 mojo = ">=1.0.0,<2"
