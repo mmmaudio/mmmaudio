@@ -7,8 +7,8 @@ import shutil
 
 
 def main():
-    graph = input("What is the name of the python file (include .py extension): ")#sys.argv[1]
-    path = input("Path to source folder (the folder generated when creating a template): ")#sys.argv[2]
+    graph = input("What is the name of the python file (.py extension can be excluded): ").split(".")[0] + ".py"
+    path = input("Path to source folder (the folder generated when creating a template): ")
     
     sep = os.pathsep
     ppath = str(Path(__file__).resolve().parent.parent.parent)
