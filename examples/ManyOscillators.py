@@ -15,3 +15,6 @@ mmm_audio.send_int("num_pairs", 825)  # change to 825 pairs of oscillators
 mmm_audio.stop_audio() # stop/pause the audio thread
 
 MMMAudio.get_audio_devices()
+
+MMMAudio.compile("ManyOscillators", "examples")
+
