@@ -52,9 +52,12 @@ NOTICE: Mac export is currently extremely large and can take some time to start.
 
 This task recompiles the MMMAudio graph. (Use this if you made a change to your mojo file)
 
-## Limitations
+## Limitations and differences
 
 Almost everything should be available. However, anything hat requires a mojo compilation (such as MMMAudio.get_audio_devices()) will not work and will cause the exported executable to fail silently. 
+
+To list audio devices, instead use MMMAudio.py_get_audio_devices(). This uses the compiled MMMAudio graph to get the available devices.
+
 
 ## TODO
 
@@ -64,5 +67,4 @@ This is an experimental feature and is subject to change. Some things that would
 * Stop Mac export from rebuilding matplotlib font cache on every startup
 * Add a menu bar that allows for the MMMAudio instance's settings to be changed (ie. in/out device, block size, number of inputs/outputs, etc.)
 * Add resource folder so resource files can be bundled
-* List audio devices (Important to allow users to select their device)
 * Clean up spec files after export
