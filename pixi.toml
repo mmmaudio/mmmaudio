@@ -33,6 +33,13 @@ depends-on = ["unit_tests_mojo", "unit_tests_python", "test_building","validate_
 [tasks.docs_serve]
 cmd = "mkdocs serve"
 
+
+[tasks]
+
+create_template = "python ./Exporters/PyExporter/format_pyinstall.py"
+build_pyinstall = "python ./Exporters/PyExporter/build_pyinstall.py"
+rebuild_bins = "python ./Exporters/PyExporter/rebuild_bins.py"
+
 [dependencies]
 mojo = ">=1.0.0,<2"
 setuptools = "<82"
@@ -93,3 +100,4 @@ mkdocs-with-pdf = ">=0.9.3, <0.10"
 mkdocs-simple-hooks = ">=0.1.5, <0.2"
 supriya-midi = ">=26.9b0, <27"
 mido = ">=1.3.3, <2"
+pyinstaller = ">=6.22.3, <7"

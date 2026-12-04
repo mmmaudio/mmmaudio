@@ -13,7 +13,6 @@ from math import ceil
 from typing import Optional, Tuple, List
 from enum import IntEnum
 from collections import namedtuple
-
 import signal
 
 class MouseGetter:
@@ -81,6 +80,7 @@ class AudioCommand(IntEnum):
     GET_SAMPLES = 12
     UPDATE_MOUSE = 13  # New command for mouse updates
     SET_SCREEN_DIMS = 14  # New command for screen dimensions
+    GET_DEVICES = 15 # Command for getting audio devices when exported using PyInstaller
 
 class MMMAudio:
     """
@@ -129,6 +129,29 @@ class MMMAudio:
 
         return ret_devices
 
+    def py_get_audio_devices(self):
+        self.command_queue.put((AudioCommand.GET_DEVICES, None))
+       
+        devices = {}
+        # Wait for response
+        try:
+            response = self.response_queue.get(timeout=30.0)
+            if response[0] == "DEVICES":
+
+                for i in range(len(response[1])//3):
+                    idx = i * 3
+
+                    devices[response[1][idx]] = {"max_input_channels": response[1][idx + 1]}
+                    devices[response[1][idx]]["max_output_channels"] = response[1][idx + 2]
+
+                return devices
+            else:
+                print(f"[Main] Unexpected response: {response[0]}")
+                # return np.zeros((samples, self.num_output_channels))
+        except Exception as e:
+            print(f"[Main] Error getting samples: {e}")
+            # return np.zeros((samples, self.num_output_channels))
+
     def __init__(
         self,
         blocksize: int = 64,
@@ -138,7 +161,8 @@ class MMMAudio:
         out_device: str | None = "default",
         graph_name: str = "FeedbackDelays",
         package_name: str = "examples",
-        audio_init_timeout: float = 10.0
+        audio_init_timeout: float = 10.0,
+        release: None | tuple[str, str] = None
     ):
         self.ctx = mp.get_context("spawn")
 
@@ -159,7 +183,7 @@ class MMMAudio:
         self.command_queue = self.ctx.Queue()
         self.response_queue = self.ctx.Queue()
         self.sample_rate = self.ctx.Value(ctypes.c_int, 0)
-        
+        self.release = release
         # Shared values for real-time parameter control
         self.shared_float_params = {}
         self.shared_int_params = {}
@@ -276,7 +300,8 @@ class MMMAudio:
                 self.process_ready,
                 self.command_queue,
                 self.response_queue,
-                self.sample_rate
+                self.sample_rate,
+                self.release
             )
         )
         self.process.start()
@@ -542,7 +567,8 @@ class MMMAudio:
         process_ready,
         command_queue,
         response_queue,
-        sample_rate_value
+        sample_rate_value,
+        release : None | tuple[str, str] = None
     ):
         """
         Main function for the audio process.
@@ -568,8 +594,11 @@ class MMMAudio:
             # =========================================================================
             # Initialize Mojo bridge - PortAudio lives entirely on the Mojo side
             # =========================================================================
-
-            compiled = MMMAudio.compile(graph_name, package_name)
+            if not release:
+                compiled = MMMAudio.compile(graph_name, package_name)
+            else:
+                from mmm_python.graph_bridge import load_extension, ENGINE_NAME
+                compiled = load_extension(ENGINE_NAME, release[0]), release[1]
             if compiled is None:
                 raise RuntimeError(
                     f"could not compile graph '{graph_name}' from package '{package_name}'"
@@ -755,6 +784,12 @@ class MMMAudio:
                 mmm_audio_bridge.set_screen_dims((width, height))
                 return True
 
+            def handle_get_devices(args):
+                print("Hello")
+                devices = mmm_audio_bridge.py_get_devices()
+                response_queue.put(("DEVICES", devices))
+                return True
+
             command_handlers = [
                 handle_stop_process,      # 0
                 handle_start_audio,       # 1
@@ -771,6 +806,7 @@ class MMMAudio:
                 handle_get_samples,       # 12
                 handle_update_mouse,      # 13
                 handle_set_screen_dims,   # 14
+                handle_get_devices,       # 15
             ]
 
             # =========================================================================

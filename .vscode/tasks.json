@@ -23,6 +23,37 @@
                 "showReuseMessage": true,
                 "clear": false
             }
+            
+        },
+        {
+            "label": "MMMAudio: (PyInstaller) Create Template",
+            "type": "shell",
+            "command": "pixi",
+            "args": [
+                "run",
+                "create_template"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "MMMAudio: (PyInstaller) Create Executable",
+            "type": "shell",
+            "command": "pixi",
+            "args": [
+                "run",
+                "build_pyinstall"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "MMMAudio: (PyInstaller) Rebuild Binaries",
+            "type": "shell",
+            "command": "pixi",
+            "args": [
+                "run",
+                "rebuild_bins"
+            ],
+            "problemMatcher": []
         }
     ]
 }
