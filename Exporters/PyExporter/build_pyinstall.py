@@ -23,14 +23,27 @@ def main():
     eng_rel = Path(paths["engine_path"]).relative_to(ppath)
     graph_rel = Path(paths["graph_path"]).relative_to(ppath)
 
-    PyInstaller.__main__.run([
-        "--onefile",
-        "--clean",
-        f"--distpath={path}/dist",
-        f"--add-bin={paths["graph_path"]}{sep}bin",
-        f"--add-bin={paths["engine_path"]}{sep}bin",
-        tmp
-    ])
+    if sys.platform.startswith("linux"):
+        PyInstaller.__main__.run([
+            "--onefile",
+            "--clean",
+            f"--distpath={path}/dist",
+            f"--add-bin={paths["graph_path"]}{sep}bin",
+            f"--add-bin={paths["engine_path"]}{sep}bin",
+            tmp
+        ])
+    elif sys.platform == "darwin":
+        PyInstaller.__main__.run([
+            "--onefile",
+            "--clean",
+            "--windowed",
+            "--paths=.pixi/envs/default/lib",
+            f"--add-bin=.pixi/envs/default/lib/*.dylib{sep}.",
+            f"--distpath={path}/dist",
+            f"--add-bin={paths["graph_path"]}{sep}bin",
+            f"--add-bin={paths["engine_path"]}{sep}bin",
+            tmp
+        ])
 
     Path(tmp).unlink()
 
