@@ -80,6 +80,7 @@ class AudioCommand(IntEnum):
     GET_SAMPLES = 12
     UPDATE_MOUSE = 13  # New command for mouse updates
     SET_SCREEN_DIMS = 14  # New command for screen dimensions
+    GET_DEVICES = 15 # Command for getting audio devices when exported using PyInstaller
 
 class MMMAudio:
     """
@@ -127,6 +128,29 @@ class MMMAudio:
                 print("")
 
         return ret_devices
+
+    def py_get_audio_devices(self):
+        self.command_queue.put((AudioCommand.GET_DEVICES, None))
+       
+        devices = {}
+        # Wait for response
+        try:
+            response = self.response_queue.get(timeout=30.0)
+            if response[0] == "DEVICES":
+
+                for i in range(len(response[1])//3):
+                    idx = i * 3
+
+                    devices[response[1][idx]] = {"max_input_channels": response[1][idx + 1]}
+                    devices[response[1][idx]]["max_output_channels"] = response[1][idx + 2]
+
+                return devices
+            else:
+                print(f"[Main] Unexpected response: {response[0]}")
+                # return np.zeros((samples, self.num_output_channels))
+        except Exception as e:
+            print(f"[Main] Error getting samples: {e}")
+            # return np.zeros((samples, self.num_output_channels))
 
     def __init__(
         self,
@@ -760,7 +784,12 @@ class MMMAudio:
                 mmm_audio_bridge.set_screen_dims((width, height))
                 return True
 
-            
+            def handle_get_devices(args):
+                print("Hello")
+                devices = mmm_audio_bridge.py_get_devices()
+                response_queue.put(("DEVICES", devices))
+                return True
+
             command_handlers = [
                 handle_stop_process,      # 0
                 handle_start_audio,       # 1
@@ -777,6 +806,7 @@ class MMMAudio:
                 handle_get_samples,       # 12
                 handle_update_mouse,      # 13
                 handle_set_screen_dims,   # 14
+                handle_get_devices,       # 15
             ]
 
             # =========================================================================
