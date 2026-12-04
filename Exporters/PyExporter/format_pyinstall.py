@@ -13,7 +13,7 @@ def main():
 
     if not q3:
         q3 = "NewTemplate"
-        
+
     Path(q3).mkdir(parents=True, exist_ok=True)
     Path(q3 + "/bin").mkdir(parents=True, exist_ok=True)
     engine, graph = MMMAudio.compile(q1, q2)
@@ -42,6 +42,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).parent.parent)) #
 
 from mmm_python import *
+from PySide6.QtWidgets import QApplication, QWidget, QVBoxLayout, QCheckBox
+
+app = QApplication([])
 
 def get_resource_path(relative_path):
 
@@ -60,6 +63,16 @@ def main():
     else:
         mmm_audio = MMMAudio(128, release=(get_resource_path("/bin/{split_engine}"), get_resource_path("/bin/{split_graph}")))
 
+    window = QWidget()
+    window.setWindowTitle("{q1}")
+    window.resize(600, 100)
+
+
+    window.show()
+    window.raise_()
+
+    # Start the application's event loop
+    app.exec()
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()
