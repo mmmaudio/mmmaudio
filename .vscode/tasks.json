@@ -23,6 +23,27 @@
                 "showReuseMessage": true,
                 "clear": false
             }
+            
+        },
+        {
+            "label": "MMMAudio: Create PyInstaller Template from Mojo Graph",
+            "type": "shell",
+            "command": "pixi",
+            "args": [
+                "run",
+                "create_template"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "MMMAudio: Create Executable with PyInstaller",
+            "type": "shell",
+            "command": "pixi",
+            "args": [
+                "run",
+                "build_pyinstall"
+            ],
+            "problemMatcher": []
         }
     ]
 }

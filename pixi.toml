@@ -33,6 +33,12 @@ depends-on = ["unit_tests_mojo", "unit_tests_python", "test_building","validate_
 [tasks.docs_serve]
 cmd = "mkdocs serve"
 
+
+[tasks]
+
+create_template = "python ./Exporters/PyExporter/format_pyinstall.py"
+build_pyinstall = "python ./Exporters/PyExporter/build_pyinstall.py"
+
 [dependencies]
 mojo = ">=1.0.0,<2"
 setuptools = "<82"

@@ -10,6 +10,10 @@ def main():
     q1 = input("Graph Name: ")
     q2 = input("Package Name: ")
     q3 = input("Installation path: ")
+
+    if not q3:
+        q3 = "NewTemplate"
+        
     Path(q3).mkdir(parents=True, exist_ok=True)
     Path(q3 + "/bin").mkdir(parents=True, exist_ok=True)
     engine, graph = MMMAudio.compile(q1, q2)

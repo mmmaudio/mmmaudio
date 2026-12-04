@@ -7,8 +7,9 @@ import shutil
 
 
 def main():
-    path = sys.argv[2]
-    graph = sys.argv[1]
+    graph = input("What is the name of the python file (include .py extension): ")#sys.argv[1]
+    path = input("Path to source folder (the folder generated when creating a template): ")#sys.argv[2]
+    
     sep = os.pathsep
     ppath = str(Path(__file__).resolve().parent.parent.parent)
     with open(ppath + "/" + path + "/pyinstaller_paths.mmm", "r", encoding="utf-8") as file:
