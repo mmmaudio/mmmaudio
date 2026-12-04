@@ -26,6 +26,7 @@ def main():
     PyInstaller.__main__.run([
         "--onefile",
         "--clean",
+        f"--distpath={path}/dist",
         f"--add-bin={paths["graph_path"]}{sep}bin",
         f"--add-bin={paths["engine_path"]}{sep}bin",
         tmp
