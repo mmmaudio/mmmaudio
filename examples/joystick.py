@@ -106,7 +106,6 @@ if True:
         joystick_thread = threading.Thread(
             target=joystick.read_continuous,
             args=(
-                joystick.name,
                 joystick_function,
             ),
             daemon=False,
