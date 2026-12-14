@@ -1,7 +1,7 @@
 
 ###################### Imports go here ##########################
 
-from py5 import *
+import py5
 
 ###################### Your Application ##########################
 
@@ -10,33 +10,20 @@ midi_task = None
 mmm_instance : MMMAudio
 
 def settings():
-    size(500, 500)
+    py5.size(500, 500)
     pass
 
 def setup():
-    background(150, 150, 150)
+    py5.background(150, 150, 150)
     pass
 
 def draw():
     global mmm_instance
    
 
-
-def on_startup():
-    global midi_task
-    # What your application does when booted.
-    restart_audio()
-    mmm_instance.start_audio()
-    midi_task = asyncio.create_task(midi_loop(default_settings["midi_in"], async_queue))
-
-def on_exit():
+def exiting():
     # What your application does on close.
-    global mmm_instance
-    global midi_task
-    
-    if midi_task:
-        midi_task.cancel()
-        mmm_instance.exit_all()
+
 
 # OSC handling here, see the OSCExample example
 def osc_callback(client_address, key, *args):
