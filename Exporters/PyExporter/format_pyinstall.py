@@ -63,6 +63,12 @@ struct {q_graph_name}(Movable, Copyable):
    
     q_template = f"{Path(__file__).resolve().parent}/templates/" + q_template
 
+    prelude = ""
+
+    if Path(q_template + "/prelude.txt").exists():
+        with open(f"{q_template}/prelude.txt", "r", encoding="utf-8") as file:
+            prelude = file.read()
+
     with open(f"{q_template}/content.txt", "r", encoding="utf-8") as file:
         content = file.read().format(q_graph_name=q_graph_name, q_package_name=q_package_name, q_project_path=q_project_path)
     
@@ -82,7 +88,7 @@ import sys
 import json
 import os
 import asyncio
-
+{prelude}
 if sys.platform == "darwin":
     cache_dir = f"{{Path.home()}}/Library/Caches/{q_graph_name}/matplotlib"
     cache_dir.mkdir(parents=True, exist_ok=True)
