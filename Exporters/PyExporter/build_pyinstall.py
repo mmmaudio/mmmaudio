@@ -13,9 +13,7 @@ bins, datas, hiddenimports, excludes = [], [], [], []
 ppath = None
 def main():
     global bins, datas, hiddenimports, ppath
-    # path = input("Path to source folder (the folder generated when creating a template): ")
-    # resources = input("Path to folder holding resources (audio files, json files, etc): ")
-    hiddenimports += collect_submodules('Exporters.PyExporter')
+    
     if sys.argv[1] == "True":
         rebuild_from_spec()
         return
@@ -68,7 +66,7 @@ def main():
         for module in extra_modules["modules"]:
             hiddenimports += collect_submodules(module)
 
-    return
+
 
     if sys.platform.startswith("linux"):
  
