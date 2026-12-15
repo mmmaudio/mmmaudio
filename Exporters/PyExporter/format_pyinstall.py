@@ -51,8 +51,8 @@ struct {q_graph_name}(Movable, Copyable):
     engine, graph = MMMAudio.compile(q_graph_name, q_package_name) # type: ignore 
 
 
-    shutil.copy2(str(engine.__file__), q_project_path + "/bin")
-    shutil.copy2(graph, q_project_path + "/bin")
+    _ = shutil.copy2(str(engine.__file__), q_project_path + "/bin")
+    _ = shutil.copy2(graph, q_project_path + "/bin")
 
     split_engine = str(engine.__file__).split("/")
     split_engine = split_engine[-1]
@@ -110,7 +110,6 @@ else:
     with open(get_resource_path("/data/default_settings.json"), "r", encoding="utf-8") as file:
         default_settings = json.load(file)
         
-from Exporters.PyExporter.rebuild_bins import quick_build
 async_queue = asyncio.Queue()
 
 from mmm_python import *
@@ -130,6 +129,7 @@ def restart_audio(block_size = default_settings["blocksize"], in_device = defaul
         mmm_instance.stop_process()
 
     if not hasattr(sys, '_MEIPASS'):
+        from Exporters.PyExporter.rebuild_bins import quick_build
         quick_build("{q_project_path}")
         # These settings are only applied when the application is launched from VSCode. You can change them without effecting the exported executable.
         mmm_instance = MMMAudio(
