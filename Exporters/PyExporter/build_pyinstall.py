@@ -15,7 +15,7 @@ def main():
     global bins, datas, hiddenimports, ppath
     # path = input("Path to source folder (the folder generated when creating a template): ")
     # resources = input("Path to folder holding resources (audio files, json files, etc): ")
-
+    hiddenimports += collect_submodules('Exporters.PyExporter')
     if sys.argv[1] == "True":
         rebuild_from_spec()
         return
@@ -61,11 +61,14 @@ def main():
     with open(path + f"/{paths["graph"]}.spec", "w", encoding= "utf-8") as file:
         file.write(spec_file)
 
+   
     with open(path + "/extra_modules.mmm", encoding="utf-8") as file:
         extra_modules = json.load(file)
         
         for module in extra_modules["modules"]:
             hiddenimports += collect_submodules(module)
+
+    return
 
     if sys.platform.startswith("linux"):
  
@@ -128,7 +131,8 @@ def create_spec_file(name, py_file_path):
         hiddenimports += collect_submodules('pythonosc')
         hiddenimports += collect_submodules('hid')
         hiddenimports += collect_submodules('pyautogui')
-        hiddenimports +=collect_submodules('mmm_python')
+        hiddenimports += collect_submodules('mmm_python')
+        hiddenimports += collect_submodules('Exporters.PyExporter')
         hiddenimports += ['matplotlib.backends.backend_qtagg']
 
 
