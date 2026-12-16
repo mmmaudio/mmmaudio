@@ -24,15 +24,14 @@ def gui():
 
 
     main_window.setCentralWidget(content)
-    main_window.show()
-    main_window.raise_()
+    
     
 
 
 def on_startup():
     global midi_task
     # What your application does when booted.
-    restart_audio()
+    
     mmm_instance.start_audio()
     midi_task = asyncio.create_task(midi_loop(default_settings["midi_in"], async_queue))
 

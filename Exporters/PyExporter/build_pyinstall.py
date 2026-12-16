@@ -11,6 +11,7 @@ import time
 app = QApplication([])
 bins, datas, hiddenimports, excludes = [], [], [], []
 ppath = None
+
 def main():
     global bins, datas, hiddenimports, ppath
     

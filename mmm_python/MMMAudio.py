@@ -785,7 +785,6 @@ class MMMAudio:
                 return True
 
             def handle_get_devices(args):
-                print("Hello")
                 devices = mmm_audio_bridge.py_get_devices()
                 response_queue.put(("DEVICES", devices))
                 return True

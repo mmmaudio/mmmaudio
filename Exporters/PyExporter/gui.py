@@ -277,7 +277,6 @@ class FormatDialog(QDialog):
         self.path_to_graph = path_to_graph
         ppath = str(Path(__file__).resolve().parent.parent.parent) + "/"
         graph_dir = str(Path(path_to_graph).resolve().parent)
-        print(ppath)
         package_dir = graph_dir.removeprefix(ppath)
         
         

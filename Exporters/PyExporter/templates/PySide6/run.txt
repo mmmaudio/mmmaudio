@@ -1,5 +1,11 @@
+def main():
+    main_window.show()
+    main_window.raise_()
+
+
 if __name__ == "__main__":
     multiprocessing.freeze_support()
+    restart_audio()
     add_menus()
     gui()
     QTimer.singleShot(0, on_startup)
