@@ -965,6 +965,7 @@ struct MMMAudioBridge(Movable, Writable):
     
     @staticmethod
     def next(py_selfA: PythonObject, in_buffer: PythonObject, out_buffer: PythonObject) raises -> PythonObject:
+        """Offline rendering of the graph, for Non-real-time rendering."""
 
         var py_self = py_selfA.downcast_value_ptr[Self]()
 
@@ -995,9 +996,3 @@ struct MMMAudioBridge(Movable, Writable):
             py_self[].audio_state_ptr[].graph.release()
 
         return PythonObject(None)
-
-
-
-
-
-
