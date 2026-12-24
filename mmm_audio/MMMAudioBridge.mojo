@@ -54,6 +54,7 @@ def make_bridge_module(name: StaticString) raises -> PythonObject:
         .def_method[Bridge.update_trigs_msg]("update_trigs_msg")
         .def_method[Bridge.update_string_msg]("update_string_msg")
         .def_method[Bridge.update_strings_msg]("update_strings_msg")
+        .def_method[Bridge.py_get_devices]("py_get_devices")
         .def_method[Bridge.query_float_msgs]("query_float_msgs")
         .def_method[Bridge.query_floats_msgs]("query_floats_msgs")
         .def_method[Bridge.query_int_msgs]("query_int_msgs")
@@ -304,6 +305,21 @@ struct MMMAudioBridge(Movable, Writable):
 
         return config
 
+    @staticmethod
+    def py_get_devices(py_selfA: PythonObject) raises -> PythonObject:
+        var py_self = py_selfA.downcast_value_ptr[Self]() 
+        ref portaudio = py_self[].portaudio_ptr[]
+        var devices = Python.list()
+        
+        for device in range(portaudio.device_count()):
+            var info = portaudio.device_info(device)
+            devices.append(String(unsafe_from_utf8_ptr=info[].name))
+            devices.append(Int(info[].max_input_channels))
+            devices.append(Int(info[].max_output_channels))
+            # devices[String(unsafe_from_utf8_ptr=info[].name)]["max_input_channels"] = Int(info[].max_input_channels)
+            # devices[String(unsafe_from_utf8_ptr=info[].name)]["max_output_channels"] = Int(info[].max_output_channels)
+        
+        return devices
     @staticmethod
     def open_audio_stream(py_selfA: PythonObject) raises -> PythonObject:
         """Open the PortAudio stream and let its callback start firing.
@@ -961,8 +977,6 @@ struct MMMAudioBridge(Movable, Writable):
                 frames * num_out - rendered,
             )
 
-
-    
     @staticmethod
     def next(py_selfA: PythonObject, in_buffer: PythonObject, out_buffer: PythonObject) raises -> PythonObject:
         """Offline rendering of the graph, for Non-real-time rendering."""
@@ -996,3 +1010,4 @@ struct MMMAudioBridge(Movable, Writable):
             py_self[].audio_state_ptr[].graph.release()
 
         return PythonObject(None)
+        

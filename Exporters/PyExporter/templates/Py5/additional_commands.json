@@ -1,0 +1,15 @@
+{
+    "additional commands": [
+        "import importlib.util",
+        "if not importlib.util.find_spec('py5'): raise ModuleNotFoundError('Py5 is not installed. Please install it with 'pixi add --pypi py5'')",
+        "if not importlib.util.find_spec('install-jdk'): raise ModuleNotFoundError('No JVM available in pixi environment. Please install it with 'pixi add --pypi install-jdk'')",
+        "hiddenimports+=collect_submodules('xmlrpc')", 
+        "datas += collect_data_files('debugpy')",
+        "datas += [(f'{{py_file}}'.format(py_file=paths['py_file']), '.')]",
+        "datas += collect_data_files('py5_tools')",
+        "binaries += collect_dynamic_libs('py5')",
+        "datas += collect_data_files('py5', includes=['**/*.jar'])",
+        "import jpype",
+        "datas += [(jpype.getDefaultJVMPath(), 'JAVA_HOME')]"
+    ]
+}
