@@ -85,9 +85,6 @@ from mmm_python import *
 
 a = MMMAudio(128 * 8, graph_name="MessengerExample", package_name="examples")
 
-
-
-
 def list_mojo_callback(vals):
     # The callback is passed a list of lists of all values sent from Mojo since the last poll.
     val = vals[0]
