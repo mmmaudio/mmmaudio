@@ -81,6 +81,7 @@ class AudioCommand(IntEnum):
     UPDATE_MOUSE = 13  # New command for mouse updates
     SET_SCREEN_DIMS = 14  # New command for screen dimensions
     GET_DEVICES = 15 # Command for getting audio devices when exported using PyInstaller
+    POLL_MSGS = 15
 
 class MMMAudio:
     """
@@ -187,6 +188,14 @@ class MMMAudio:
         # Shared values for real-time parameter control
         self.shared_float_params = {}
         self.shared_int_params = {}
+        
+        
+        from mmm_python import Scheduler
+        self.response_callbacks = {}
+        self.response_key_flags = []
+        self.response_scheduler = Scheduler()
+        self.poll_rate = 0.01
+        self.response_dict = {}
 
         MMMAudio.instances.append(self)
 
@@ -341,10 +350,31 @@ class MMMAudio:
     
     def start_audio(self):
         """Start audio streaming in the audio process"""
+        from mmm_python import Scheduler
+        
+        
+        self.response_scheduler.stop_routs()
+        
+        
+        
+        async def receive_message_loop():
+            while True:
+                if len(self.response_callbacks):
+                    
+                    self.poll_incoming_msgs(list(self.response_callbacks))
+                        # self.clear_out_msgs()
+                await asyncio.sleep(self.poll_rate)
+        self.response_scheduler.start_thread()
+        self.response_scheduler.sched(receive_message_loop())
+        # self.response_scheduler = asyncio.create_task(receive_message_loop())
+        
         self.command_queue.put((AudioCommand.START_AUDIO, None))
     
     def stop_audio(self):
         """Stop audio streaming in the audio process"""
+        
+        self.response_scheduler.stop_routs()
+        
         self.command_queue.put((AudioCommand.STOP_AUDIO, None))
     
     def is_running(self) -> bool:
@@ -578,7 +608,7 @@ class MMMAudio:
         print(f"[Child] Python: {sys.version}", flush=True)
         import os
         import traceback
-        
+        msgs = {}
         pid = os.getpid()
         
         try:
@@ -789,6 +819,29 @@ class MMMAudio:
                 response_queue.put(("DEVICES", devices))
                 return True
 
+            
+            def handle_poll_incoming_msgs(args):
+                keys = args[0]
+                max_size = args[1]
+                mmm_audio_bridge.get_out_messages()
+                
+                
+                
+                for key in keys:
+                    if not key in msgs:
+                        msgs[key] = [[0 for _ in range(max_size)], [0 for _ in range(max_size)], 0]
+                mmm_audio_bridge.receive_messages(msgs)
+                
+                for key in msgs:
+                    
+                    response_queue.put(("MSG_RECEIVED", (key, msgs[key])))
+                    
+                mmm_audio_bridge.clear_out_msgs()
+            
+                
+                return True
+            
+                
             command_handlers = [
                 handle_stop_process,      # 0
                 handle_start_audio,       # 1
@@ -806,6 +859,7 @@ class MMMAudio:
                 handle_update_mouse,      # 13
                 handle_set_screen_dims,   # 14
                 handle_get_devices,       # 15
+                handle_poll_incoming_msgs,          # 15
             ]
 
             # =========================================================================
