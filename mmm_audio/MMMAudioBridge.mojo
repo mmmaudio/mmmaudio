@@ -65,8 +65,6 @@ def make_bridge_module(name: StaticString) raises -> PythonObject:
         .def_method[Bridge.query_bools_msgs]("query_bools_msgs")
         .def_method[Bridge.query_trig_msgs]("query_trig_msgs")
         .def_method[Bridge.query_msgs_by_key]("receive_messages")
-        .def_method[Bridge.transfer_out_msgs]("get_out_messages")
-        .def_method[Bridge.clear_out_msgs]("clear_out_msgs")
         
         
     return m.finalize()
@@ -537,15 +535,8 @@ struct MMMAudioBridge(Movable, Writable):
     # Message out methods
     # =======================================================================
     @staticmethod
-    def transfer_out_msgs(py_selfA: PythonObject) raises -> PythonObject:
-        var py_self = py_selfA.downcast_value_ptr[Self]()
-        py_self[].environment_ptr[].out_messenger_manager.transfer_msgs()
-        return PythonObject(None)
-
-    @staticmethod
     def query_float_msgs(py_selfA: PythonObject, key: PythonObject, container: PythonObject) raises -> PythonObject:
         var py_self = py_selfA.downcast_value_ptr[Self]()
-        # py_self[].environment_ptr[].out_messenger_manager.transfer_msgs()
         
         
         py_self[].audio_state_ptr[].pools.acquire()
@@ -564,7 +555,6 @@ struct MMMAudioBridge(Movable, Writable):
     @staticmethod
     def query_floats_msgs(py_selfA: PythonObject, key: PythonObject, container: PythonObject) raises -> PythonObject:
         var py_self = py_selfA.downcast_value_ptr[Self]()
-        # py_self[].environment_ptr[].out_messenger_manager.transfer_msgs()
         
         
         py_self[].audio_state_ptr[].pools.acquire()
@@ -587,7 +577,6 @@ struct MMMAudioBridge(Movable, Writable):
     @staticmethod
     def query_int_msgs(py_selfA: PythonObject, key: PythonObject, container: PythonObject) raises -> PythonObject:
         var py_self = py_selfA.downcast_value_ptr[Self]()
-        # py_self[].environment_ptr[].out_messenger_manager.transfer_msgs()
         
         
         py_self[].audio_state_ptr[].pools.acquire()
@@ -608,7 +597,6 @@ struct MMMAudioBridge(Movable, Writable):
     @staticmethod
     def query_ints_msgs(py_selfA: PythonObject, key: PythonObject, container: PythonObject) raises -> PythonObject:
         var py_self = py_selfA.downcast_value_ptr[Self]()
-        # py_self[].environment_ptr[].out_messenger_manager.transfer_msgs()
         
         
         py_self[].audio_state_ptr[].pools.acquire()
@@ -632,7 +620,6 @@ struct MMMAudioBridge(Movable, Writable):
     @staticmethod
     def query_string_msgs(py_selfA: PythonObject, key: PythonObject, container: PythonObject) raises -> PythonObject:
         var py_self = py_selfA.downcast_value_ptr[Self]()
-        # py_self[].environment_ptr[].out_messenger_manager.transfer_msgs()
         
         
         py_self[].audio_state_ptr[].pools.acquire()
@@ -652,7 +639,6 @@ struct MMMAudioBridge(Movable, Writable):
     @staticmethod
     def query_strings_msgs(py_selfA: PythonObject, key: PythonObject, container: PythonObject) raises -> PythonObject:
         var py_self = py_selfA.downcast_value_ptr[Self]()
-        # py_self[].environment_ptr[].out_messenger_manager.transfer_msgs()
         
         
         py_self[].audio_state_ptr[].pools.acquire()
@@ -676,7 +662,6 @@ struct MMMAudioBridge(Movable, Writable):
     @staticmethod
     def query_bool_msgs(py_selfA: PythonObject, key: PythonObject, container: PythonObject) raises -> PythonObject:
         var py_self = py_selfA.downcast_value_ptr[Self]()
-        # py_self[].environment_ptr[].out_messenger_manager.transfer_msgs()
         
         
         py_self[].audio_state_ptr[].pools.acquire()
@@ -696,7 +681,6 @@ struct MMMAudioBridge(Movable, Writable):
     @staticmethod
     def query_bools_msgs(py_selfA: PythonObject, key: PythonObject, container: PythonObject) raises -> PythonObject:
         var py_self = py_selfA.downcast_value_ptr[Self]()
-        # py_self[].environment_ptr[].out_messenger_manager.transfer_msgs()
         
         
         py_self[].audio_state_ptr[].pools.acquire()
@@ -721,7 +705,6 @@ struct MMMAudioBridge(Movable, Writable):
     @staticmethod
     def query_trig_msgs(py_selfA: PythonObject, key: PythonObject, container: PythonObject) raises -> PythonObject:
         var py_self = py_selfA.downcast_value_ptr[Self]()
-        # py_self[].environment_ptr[].out_messenger_manager.transfer_msgs()
         
         
         py_self[].audio_state_ptr[].pools.acquire()
@@ -743,110 +726,79 @@ struct MMMAudioBridge(Movable, Writable):
     @staticmethod
     def query_msgs_by_key(py_selfA: PythonObject, container: PythonObject) raises -> PythonObject:
         """
-        Query all messenger manager pools by key. Early return when key matched.
+        Append every outgoing message whose key is in `container` to that key's list, then clear all of them.
+
+        `container` is a dict of empty lists. Single values are appended as they are, lists as Python lists, and a trig as True.
+
+        Reading and clearing happen under one lock, so a message the audio thread hands over in between can't be cleared unread.
         """
         var py_self = py_selfA.downcast_value_ptr[Self]()
-        
 
         py_self[].audio_state_ptr[].pools.acquire()
 
         try:
+            ref manager = py_self[].environment_ptr[].out_messenger_manager
             for py_key in container:
                 var key = String(py=py_key)
-                
-                #### Check for int float bool string
-                if py_self[].environment_ptr[].out_messenger_manager.bool_msg_recv:
-                    var opt = py_self[].environment_ptr[].out_messenger_manager._get_messages[Bool](String(py=key))
-                    
-                    if opt:
-                        for i, val in enumerate(opt.value()):
-                            container[py_key][0][i] = val
-                        container[py_key][1][1] = len(opt.value())
-                        container[py_key][2] = 1
+                var received = container[py_key]
 
-                if py_self[].environment_ptr[].out_messenger_manager.float_msg_recv:
-                    var opt = py_self[].environment_ptr[].out_messenger_manager._get_messages[Float64](String(py=key))
-                    
-                    if opt:
-                        for i, val in enumerate(opt.value()):
-                            container[py_key][0][i] = val
-                        container[py_key][1][1] = len(opt.value())
-                        container[py_key][2] = 1    
-            
-                if py_self[].environment_ptr[].out_messenger_manager.int_msg_recv:
-                    var opt = py_self[].environment_ptr[].out_messenger_manager._get_messages[Int](String(py=key))
-            
-                    if opt:
-                        for i, val in enumerate(opt.value()):
-                            container[py_key][0][i] = val
-                        container[py_key][1][1] = len(opt.value())
-                        container[py_key][2] = 1
-                
-                if py_self[].environment_ptr[].out_messenger_manager.string_msg_recv:
-                    var opt = py_self[].environment_ptr[].out_messenger_manager._get_messages[String](String(py=key))
-            
-                    if opt:
-                        for i, val in enumerate(opt.value()):
-                            container[py_key][0][i] = val
-                        container[py_key][1][1] = len(opt.value())
-                        container[py_key][2] = 1
-            
-                ## Check for lists
-                if py_self[].environment_ptr[].out_messenger_manager.bools_msg_recv:
-                    var opt = py_self[].environment_ptr[].out_messenger_manager._get_messages[List[Bool]](String(py=key))
-            
-                    if opt:
-                        var curr_index : Int = 0
-                        for i, vals in enumerate(opt.value()):
-                            
-                            container[py_key][1][i+1] = container[py_key][1][i] + len(vals)
-                            for val in vals:
-                                container[py_key][0][curr_index] = val
-                                curr_index += 1
-                        container[py_key][2] = len(opt.value())
-                            
-                    
+                if manager.get_trig(key):
+                    _ = received.append(PythonObject(True))
 
-                if py_self[].environment_ptr[].out_messenger_manager.floats_msg_recv:
-                    var opt = py_self[].environment_ptr[].out_messenger_manager._get_messages[List[Float64]](String(py=key))
-            
-                    if opt:
-                        var curr_index : Int = 0
-                        for i, vals in enumerate(opt.value()):
-                            
-                            container[py_key][1][i+1] = container[py_key][1][i] + len(vals)
-                            for val in vals:
-                                container[py_key][0][curr_index] = val
-                                curr_index += 1
-                        container[py_key][2] = len(opt.value())
-            
-                if py_self[].environment_ptr[].out_messenger_manager.ints_msg_recv:
-                    var opt = py_self[].environment_ptr[].out_messenger_manager._get_messages[List[Int]](String(py=key))
-            
-                    if opt:
-                        var curr_index : Int = 0
-                        for i, vals in enumerate(opt.value()):
-                            
-                            container[py_key][1][i+1] = container[py_key][1][i] + len(vals)
-                            for val in vals:
-                                container[py_key][0][curr_index] = val
-                                curr_index += 1
-                        container[py_key][2] = len(opt.value())
-                
-                if py_self[].environment_ptr[].out_messenger_manager.strings_msg_recv:
-                    var opt = py_self[].environment_ptr[].out_messenger_manager._get_messages[List[String]](String(py=key))
-            
-                    if opt:
-                        var curr_index : Int = 0
-                        for i, vals in enumerate(opt.value()):
-                            
-                            container[py_key][1][i+1] = container[py_key][1][i] + len(vals)
-                            for val in vals:
-                                container[py_key][0][curr_index] = val
-                                curr_index += 1
-                        container[py_key][2] = len(opt.value())
+                var bools = manager._get_messages[Bool](key)
+                if bools:
+                    for val in bools.value():
+                        _ = received.append(PythonObject(val))
+
+                var floats = manager._get_messages[Float64](key)
+                if floats:
+                    for val in floats.value():
+                        _ = received.append(PythonObject(val))
+
+                var ints = manager._get_messages[Int](key)
+                if ints:
+                    for val in ints.value():
+                        _ = received.append(PythonObject(val))
+
+                var strings = manager._get_messages[String](key)
+                if strings:
+                    for val in strings.value():
+                        _ = received.append(PythonObject(val))
+
+                var bool_lists = manager._get_messages[List[Bool]](key)
+                if bool_lists:
+                    for vals in bool_lists.value():
+                        var py_vals = Python.list()
+                        for val in vals:
+                            _ = py_vals.append(PythonObject(val))
+                        _ = received.append(py_vals)
+
+                var float_lists = manager._get_messages[List[Float64]](key)
+                if float_lists:
+                    for vals in float_lists.value():
+                        var py_vals = Python.list()
+                        for val in vals:
+                            _ = py_vals.append(PythonObject(val))
+                        _ = received.append(py_vals)
+
+                var int_lists = manager._get_messages[List[Int]](key)
+                if int_lists:
+                    for vals in int_lists.value():
+                        var py_vals = Python.list()
+                        for val in vals:
+                            _ = py_vals.append(PythonObject(val))
+                        _ = received.append(py_vals)
+
+                var string_lists = manager._get_messages[List[String]](key)
+                if string_lists:
+                    for vals in string_lists.value():
+                        var py_vals = Python.list()
+                        for val in vals:
+                            _ = py_vals.append(PythonObject(val))
+                        _ = received.append(py_vals)
 
         finally:
+            py_self[].environment_ptr[].out_messenger_manager.empty_msg_dicts()
             py_self[].audio_state_ptr[].pools.release()
 
         # if flag == "int":
@@ -870,20 +822,6 @@ struct MMMAudioBridge(Movable, Writable):
 
         return PythonObject(None)
 
-    @staticmethod
-    def clear_out_msgs(py_selfA: PythonObject) raises -> PythonObject:
-        """
-        Empties message dicts. Must be called after receiving data
-        """
-        var py_self = py_selfA.downcast_value_ptr[Self]()
-
-        py_self[].audio_state_ptr[].pools.acquire()
-        try:
-            py_self[].environment_ptr[].out_messenger_manager.empty_msg_dicts()
-        finally:
-            py_self[].audio_state_ptr[].pools.release()   
-        return PythonObject(None)
-
     def get_audio_samples(mut self, loc_in_buffer: MutPointer[Float32, ...], mut loc_out_buffer: MutPointer[Float64, ...]) raises:
         # The per-sample loop lives in the graph's library (see GraphBlock),
         # so the whole block is one call across the library boundary.
@@ -902,6 +840,19 @@ struct MMMAudioBridge(Movable, Writable):
         if self.audio_state_ptr[].pools.try_acquire():
             try:
                 self.environment_ptr[].messenger_manager.transfer_msgs()
+            finally:
+                self.audio_state_ptr[].pools.release()
+
+    def transfer_out_msgs_if_free(mut self) raises:
+        """Hand the messages the graph sent during this block over to Python.
+
+        Only the thread rendering the graph touches the outgoing pools, so
+        `Messenger.send_*` needs no lock. If Python is mid-read they stay in
+        the pools and are handed over a block later.
+        """
+        if self.audio_state_ptr[].pools.try_acquire():
+            try:
+                self.environment_ptr[].out_messenger_manager.transfer_msgs()
             finally:
                 self.audio_state_ptr[].pools.release()
 
@@ -952,6 +903,7 @@ struct MMMAudioBridge(Movable, Writable):
         try:
             unsafe_memset_zero(scratch, block_size * num_out)
             self.get_audio_samples(in_buffer, scratch)
+            self.transfer_out_msgs_if_free()
         finally:
             self.audio_state_ptr[].graph.release()
 
@@ -1001,11 +953,16 @@ struct MMMAudioBridge(Movable, Writable):
             py_self[].audio_state_ptr[].pools.acquire()
             try:
                 py_self[].environment_ptr[].messenger_manager.transfer_msgs()
-                py_self[].environment_ptr[].out_messenger_manager.transfer_msgs()
             finally:
                 py_self[].audio_state_ptr[].pools.release()
 
             py_self[unsafe_offset=0].get_audio_samples(loc_in_buffer, loc_out_buffer)
+
+            py_self[].audio_state_ptr[].pools.acquire()
+            try:
+                py_self[].environment_ptr[].out_messenger_manager.transfer_msgs()
+            finally:
+                py_self[].audio_state_ptr[].pools.release()
         finally:
             py_self[].audio_state_ptr[].graph.release()
 

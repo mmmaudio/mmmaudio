@@ -9,6 +9,7 @@ import sys, os
 import numpy as np
 import ctypes
 import multiprocessing as mp
+import queue
 from math import ceil
 from typing import Optional, Tuple, List
 from enum import IntEnum
@@ -183,6 +184,9 @@ class MMMAudio:
         self.process_ready = self.ctx.Event()
         self.command_queue = self.ctx.Queue()
         self.response_queue = self.ctx.Queue()
+        # Messages from Mojo get their own queue, so the polling thread and calls
+        # like get_samples() can't take each other's replies
+        self.message_queue = self.ctx.Queue()
         self.sample_rate = self.ctx.Value(ctypes.c_int, 0)
         self.release = release
         # Shared values for real-time parameter control
@@ -195,7 +199,6 @@ class MMMAudio:
         self.response_key_flags = []
         self.response_scheduler = Scheduler()
         self.poll_rate = 0.01
-        self.response_dict = {}
 
         MMMAudio.instances.append(self)
 
@@ -309,6 +312,7 @@ class MMMAudio:
                 self.process_ready,
                 self.command_queue,
                 self.response_queue,
+                self.message_queue,
                 self.sample_rate,
                 self.release
             )
@@ -493,12 +497,9 @@ class MMMAudio:
         
         Arguments:
             key: The key that the message is sent to.
-            callback: A callback function to be ran when a message is received on the specified key.
-            data_flag: The data type of the incoming data. Options are:
-                int, ints, float, floats, bool, bools, string, strings, trig
+            callback: A callback function to be ran when a message is received on the specified key. It is passed a list of everything sent to the key since the last poll, oldest first: values for send_float/int/bool/string, lists for send_floats/ints/bools/strings, and a single True for send_trig, however many trigs were sent.
         
         """
-        self.response_dict[key] = [[], [], 0]
         self.response_callbacks[key] = callback
         
     
@@ -513,33 +514,30 @@ class MMMAudio:
         Poll Mojo for outgoing messages. If a callback function is registered to a specific key, run that callback function for the incoming data.
         """
         
-        self.command_queue.put((AudioCommand.POLL_MSGS, (keys, 2048)))
+        self.command_queue.put((AudioCommand.POLL_MSGS, (keys,)))
         
         try:
-            response = self.response_queue.get(timeout=30.0)
-            
-            if response[0] == "MSG_RECEIVED":
-                key = response[1][0]
-                vals = response[1][1][0]
-                indexes = response[1][1][1]
-                num_lists = response[1][1][2]
-                
-                if vals != self.response_dict[key][0]:
-                    if num_lists != 1:
-                        formatted_vals = []
-                        for i in range(num_lists):
-                            formatted_vals.append(vals[indexes[i]:indexes[i+1]])
-                        self.response_callbacks[key](formatted_vals)
-                    else:
-                        self.response_callbacks[key](vals[indexes[0]:indexes[1]])
-                
-                    self.response_dict[key][0] = vals
-                
-                
-        except Exception as e:
-            print("Something went wrong")
+            replies = [self.message_queue.get(timeout=1.0)]
+        except queue.Empty:
+            return  # the audio process is busy, so the reply is picked up by a later poll
         
-  
+        # Catch up on any replies that earlier polls didn't wait for
+        while True:
+            try:
+                replies.append(self.message_queue.get_nowait())
+            except queue.Empty:
+                break
+        
+        for received in replies:
+            for key, vals in received.items():
+                callback = self.response_callbacks.get(key)
+                if callback is None:
+                    continue
+                try:
+                    callback(vals)
+                except Exception as e:
+                    print(f"[Main] Error in the response callback for '{key}': {e!r}")
+    
     # =========================================================================
     # Methods that need response from audio process
     # =========================================================================
@@ -655,6 +653,7 @@ class MMMAudio:
         process_ready,
         command_queue,
         response_queue,
+        message_queue,
         sample_rate_value,
         release : None | tuple[str, str] = None
     ):
@@ -666,7 +665,6 @@ class MMMAudio:
         print(f"[Child] Python: {sys.version}", flush=True)
         import os
         import traceback
-        msgs = {}
         pid = os.getpid()
         
         try:
@@ -879,24 +877,10 @@ class MMMAudio:
 
             
             def handle_poll_incoming_msgs(args):
-                keys = args[0]
-                max_size = args[1]
-                mmm_audio_bridge.get_out_messages()
-                
-                
-                
-                for key in keys:
-                    if not key in msgs:
-                        msgs[key] = [[0 for _ in range(max_size)], [0 for _ in range(max_size)], 0]
-                mmm_audio_bridge.receive_messages(msgs)
-                
-                for key in msgs:
-                    
-                    response_queue.put(("MSG_RECEIVED", (key, msgs[key])))
-                    
-                mmm_audio_bridge.clear_out_msgs()
-            
-                
+                received = {key: [] for key in args[0]}
+                # Reads the outgoing messages and clears them in one locked step
+                mmm_audio_bridge.receive_messages(received)
+                message_queue.put({key: vals for key, vals in received.items() if vals})
                 return True
             
                 

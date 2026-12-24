@@ -109,12 +109,12 @@ struct MessengerExample(Copyable, Movable):
 
         # Send a new message out every 2 seconds
         if self.counter % (self.world[].sample_rate * 2) == 0:
-            self.m.send_floats("list_from_mojo", [random_float64(), random_float64()])
-            self.m.send_floats("list_from_mojo", [random_float64(), random_float64()])
+            self.m.send_floats("list_from_mojo", [rrand(0.0,1.0), rrand(0.0,1.0)])
+            self.m.send_floats("list_from_mojo", [rrand(0.0,1.0), rrand(0.0,1.0)])
             
         # Send a new message out every 4 seconds
         if self.counter % (self.world[].sample_rate * 4) == 0:
-            self.m.send_string("string_from_mojo", ["Hello World!", "nihao shijie", "My life for aiur"][random_si64(0,2)])
+            self.m.send_string("string_from_mojo", ["Hello World!", "nihao shijie", "My life for aiur"][rrand(0,2)])
         
         self.counter += 1
 
