@@ -98,6 +98,16 @@ a.register_response_callback("list_from_mojo", list_mojo_callback)
 
 a.register_response_callback("string_from_mojo", mojo_callback)
 
+# This Messenger has the namespace "namespaced" in Mojo, so its keys start with "namespaced." for sending and for receiving
+def namespaced_callback(vals):
+    for ints in vals:
+        print("Received ints " + str(ints) + " from namespaced.ints")
+
+a.register_response_callback("namespaced.ints", namespaced_callback)
+
 a.start_audio()
+
+# Mojo rounds these floats and sends them back as ints
+a.send_floats("namespaced.floats", [1.2, 2.7, 440.4])
 
 a.stop_audio()

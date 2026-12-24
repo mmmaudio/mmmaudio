@@ -55,18 +55,8 @@ def make_bridge_module(name: StaticString) raises -> PythonObject:
         .def_method[Bridge.update_string_msg]("update_string_msg")
         .def_method[Bridge.update_strings_msg]("update_strings_msg")
         .def_method[Bridge.py_get_devices]("py_get_devices")
-        .def_method[Bridge.query_float_msgs]("query_float_msgs")
-        .def_method[Bridge.query_floats_msgs]("query_floats_msgs")
-        .def_method[Bridge.query_int_msgs]("query_int_msgs")
-        .def_method[Bridge.query_ints_msgs]("query_ints_msgs")
-        .def_method[Bridge.query_string_msgs]("query_string_msgs")
-        .def_method[Bridge.query_strings_msgs]("query_strings_msgs")
-        .def_method[Bridge.query_bool_msgs]("query_bool_msgs")
-        .def_method[Bridge.query_bools_msgs]("query_bools_msgs")
-        .def_method[Bridge.query_trig_msgs]("query_trig_msgs")
         .def_method[Bridge.query_msgs_by_key]("receive_messages")
-        
-        
+        .def_method[Bridge.set_listening]("set_listening")
     return m.finalize()
 
 
@@ -535,193 +525,17 @@ struct MMMAudioBridge(Movable, Writable):
     # Message out methods
     # =======================================================================
     @staticmethod
-    def query_float_msgs(py_selfA: PythonObject, key: PythonObject, container: PythonObject) raises -> PythonObject:
+    def set_listening(py_selfA: PythonObject, listening: PythonObject) raises -> PythonObject:
+        """Tell the graph whether Python has any callbacks registered for its messages. While it doesn't, `Messenger.send_*` does nothing."""
         var py_self = py_selfA.downcast_value_ptr[Self]()
-        
-        
+
         py_self[].audio_state_ptr[].pools.acquire()
         try:
-            var opt = py_self[].environment_ptr[].out_messenger_manager._get_messages[Float64](String(py=key))
-            
-            if opt:
-                for i, val in enumerate(opt.value()):
-                    container[key][0][i] = val
-                container[key][1][1] = len(opt.value())
-                container[key][2] = 1
+            py_self[].environment_ptr[].out_messenger_manager.set_listening(Bool(py=listening))
         finally:
             py_self[].audio_state_ptr[].pools.release()
+
         return PythonObject(None)
-
-    @staticmethod
-    def query_floats_msgs(py_selfA: PythonObject, key: PythonObject, container: PythonObject) raises -> PythonObject:
-        var py_self = py_selfA.downcast_value_ptr[Self]()
-        
-        
-        py_self[].audio_state_ptr[].pools.acquire()
-        try:
-            var opt = py_self[].environment_ptr[].out_messenger_manager._get_messages[List[Float64]](String(py=key))
-            
-            if opt:
-                var curr_index : Int = 0
-                for i, vals in enumerate(opt.value()):
-                    
-                    container[key][1][i+1] = container[key][1][i] + len(vals)
-                    for val in vals:
-                        container[key][0][curr_index] = val
-                        curr_index += 1
-                container[key][2] = len(opt.value())
-        finally:
-            py_self[].audio_state_ptr[].pools.release()
-        return PythonObject(None)
-
-    @staticmethod
-    def query_int_msgs(py_selfA: PythonObject, key: PythonObject, container: PythonObject) raises -> PythonObject:
-        var py_self = py_selfA.downcast_value_ptr[Self]()
-        
-        
-        py_self[].audio_state_ptr[].pools.acquire()
-        try:
-            var opt = py_self[].environment_ptr[].out_messenger_manager._get_messages[Int](String(py=key))
-            
-            if opt:
-                for i, val in enumerate(opt.value()):
-                    container[key][0][i] = val
-                container[key][1][1] = len(opt.value())
-                container[key][2] = 1
-
-        finally:
-            py_self[].audio_state_ptr[].pools.release()
-        return PythonObject(None)
-
-    
-    @staticmethod
-    def query_ints_msgs(py_selfA: PythonObject, key: PythonObject, container: PythonObject) raises -> PythonObject:
-        var py_self = py_selfA.downcast_value_ptr[Self]()
-        
-        
-        py_self[].audio_state_ptr[].pools.acquire()
-        try:
-            var opt = py_self[].environment_ptr[].out_messenger_manager._get_messages[List[Int]](String(py=key))
-            
-            if opt:
-                var curr_index : Int = 0
-                for i, vals in enumerate(opt.value()):
-                    
-                    container[key][1][i+1] = container[key][1][i] + len(vals)
-                    for val in vals:
-                        container[key][0][curr_index] = val
-                        curr_index += 1
-                container[key][2] = len(opt.value())
-
-        finally:
-            py_self[].audio_state_ptr[].pools.release()
-        return PythonObject(None)
-
-    @staticmethod
-    def query_string_msgs(py_selfA: PythonObject, key: PythonObject, container: PythonObject) raises -> PythonObject:
-        var py_self = py_selfA.downcast_value_ptr[Self]()
-        
-        
-        py_self[].audio_state_ptr[].pools.acquire()
-        try:
-            var opt = py_self[].environment_ptr[].out_messenger_manager._get_messages[String](String(py=key))
-            
-            if opt:
-                for i, val in enumerate(opt.value()):
-                    container[key][0][i] = val
-                container[key][1][1] = len(opt.value())
-                container[key][2] = 1
-
-        finally:
-            py_self[].audio_state_ptr[].pools.release()
-        return PythonObject(None)
-
-    @staticmethod
-    def query_strings_msgs(py_selfA: PythonObject, key: PythonObject, container: PythonObject) raises -> PythonObject:
-        var py_self = py_selfA.downcast_value_ptr[Self]()
-        
-        
-        py_self[].audio_state_ptr[].pools.acquire()
-        try:
-            var opt = py_self[].environment_ptr[].out_messenger_manager._get_messages[List[String]](String(py=key))
-            
-            if opt:
-                var curr_index : Int = 0
-                for i, vals in enumerate(opt.value()):
-                    
-                    container[key][1][i+1] = container[key][1][i] + len(vals)
-                    for val in vals:
-                        container[key][0][curr_index] = val
-                        curr_index += 1
-                container[key][2] = len(opt.value())
-
-        finally:
-            py_self[].audio_state_ptr[].pools.release()
-        return PythonObject(None)
-
-    @staticmethod
-    def query_bool_msgs(py_selfA: PythonObject, key: PythonObject, container: PythonObject) raises -> PythonObject:
-        var py_self = py_selfA.downcast_value_ptr[Self]()
-        
-        
-        py_self[].audio_state_ptr[].pools.acquire()
-        try:
-            var opt = py_self[].environment_ptr[].out_messenger_manager._get_messages[Bool](String(py=key))
-            
-            if opt:
-                for i, val in enumerate(opt.value()):
-                    container[key][0][i] = val
-                container[key][1][1] = len(opt.value())
-                container[key][2] = 1
-
-        finally:
-            py_self[].audio_state_ptr[].pools.release()
-        return PythonObject(None)
-
-    @staticmethod
-    def query_bools_msgs(py_selfA: PythonObject, key: PythonObject, container: PythonObject) raises -> PythonObject:
-        var py_self = py_selfA.downcast_value_ptr[Self]()
-        
-        
-        py_self[].audio_state_ptr[].pools.acquire()
-        try:
-            var opt = py_self[].environment_ptr[].out_messenger_manager._get_messages[List[Bool]](String(py=key))
-            
-            if opt:
-                var curr_index : Int = 0
-                for i, vals in enumerate(opt.value()):
-                    
-                    container[key][1][i+1] = container[key][1][i] + len(vals)
-                    for val in vals:
-                        container[key][0][curr_index] = val
-                        curr_index += 1
-                container[key][2] = len(opt.value())
-
-        finally:
-            py_self[].audio_state_ptr[].pools.release()
-        return PythonObject(None)
-    
-    # Not sure about the need for this one.
-    @staticmethod
-    def query_trig_msgs(py_selfA: PythonObject, key: PythonObject, container: PythonObject) raises -> PythonObject:
-        var py_self = py_selfA.downcast_value_ptr[Self]()
-        
-        
-        py_self[].audio_state_ptr[].pools.acquire()
-        try:
-            var opt = py_self[].environment_ptr[].out_messenger_manager.get_trig(String(py=key))
-            
-            if opt:
-                
-                container[key][0][0] = opt
-                container[key][1][1] = 1
-                container[key][2] = 1
-                
-
-        finally:
-            py_self[].audio_state_ptr[].pools.release()
-        return PythonObject(None)
-    
 
     @staticmethod
     def query_msgs_by_key(py_selfA: PythonObject, container: PythonObject) raises -> PythonObject:
@@ -800,25 +614,6 @@ struct MMMAudioBridge(Movable, Writable):
         finally:
             py_self[].environment_ptr[].out_messenger_manager.empty_msg_dicts()
             py_self[].audio_state_ptr[].pools.release()
-
-        # if flag == "int":
-        #     _ = py_selfA.query_int_msgs(key, container)
-        # elif flag == "ints": 
-        #     _ = py_selfA.query_ints_msgs(key, container)
-        # elif flag == "float":
-        #     _ = py_selfA.query_float_msgs(key, container)
-        # elif flag == "floats":
-        #     _ = py_selfA.query_floats_msgs(key, container)
-        # elif flag == "string":
-        #     _ = py_selfA.query_string_msgs(key, container)
-        # elif flag == "strings":
-        #     _ = py_selfA.query_strings_msgs(key, container)
-        # elif flag == "bool":
-        #     _ = py_selfA.query_bool_msgs(key, container)
-        # elif flag == "bools":
-        #     _ = py_selfA.query_bools_msgs(key, container)
-        # elif flag == "trig":
-        #     _ = py_selfA.query_trig_msgs(key, container)
 
         return PythonObject(None)
 

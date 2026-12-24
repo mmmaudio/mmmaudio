@@ -3,6 +3,8 @@ import contextvars
 import threading
 import time
 
+from mmm_python import ctrl_c
+
 # Each routine's logical time: when its last wait was due, on the event loop's clock.
 # Every task gets its own copy of a ContextVar, so each routine keeps a separate clock.
 _logical_time = contextvars.ContextVar("logical_time", default=None)
@@ -10,8 +12,13 @@ _logical_time = contextvars.ContextVar("logical_time", default=None)
 class Scheduler:
     """The main Scheduler class for the Python side of MMMAudio. Can be used to run asyncio coroutines in a separate scheduling thread. This has the advantage of not blocking the main thread, but also allows for each schedule to be cancelled individually."""
 
-    def __init__(self):
-        """Initialize the Scheduler. Also starts the asyncio event loop in its own unique thread."""
+    def __init__(self, daemon: bool = False):
+        """Initialize the Scheduler. Also starts the asyncio event loop in its own unique thread.
+
+        Args:
+            daemon: If False, the thread keeps Python running after the main script has ended, so that its routines can finish. If True, Python exits without waiting for it.
+        """
+        self.daemon = daemon
         self.loop = None
         self.thread = None
         self.running = False
@@ -19,6 +26,7 @@ class Scheduler:
         self.wait_mult = 1.0
 
         self.start_thread()
+        ctrl_c.watch(self)
 
     async def wait(self, delay):
         """Coroutine that waits `delay` seconds after the routine's previous wait was due, rather than after now.
@@ -52,6 +60,11 @@ class Scheduler:
             try:
                 self.loop.run_forever()
             finally:
+                # let the routines that are still running end cleanly
+                tasks = asyncio.all_tasks(self.loop)
+                for task in tasks:
+                    task.cancel()
+                self.loop.run_until_complete(asyncio.gather(*tasks, return_exceptions=True))
                 self.loop.close()
                 self.running = False
                 print(f"Asyncio thread stopped: {threading.get_ident()}")
@@ -59,7 +72,7 @@ class Scheduler:
         if self.thread is not None and self.thread.is_alive():
             return self.thread
 
-        self.thread = threading.Thread(target=run_event_loop, daemon=False)
+        self.thread = threading.Thread(target=run_event_loop, daemon=self.daemon)
 
         self.thread.start()
         
@@ -102,6 +115,14 @@ class Scheduler:
     def get_routs(self):
         """Get all running routine."""
         return self.routines
+
+    def request_stop(self):
+        """Tell the scheduling thread to end, cancelling its routines, without waiting for it. Ctrl-C and `MMMAudio.exit_all` do this for every Scheduler."""
+        if self.loop and self.running:
+            try:
+                self.loop.call_soon_threadsafe(self.loop.stop)
+            except RuntimeError:
+                pass  # the loop has just closed
 
     def stop_thread(self):
         """Stop the asyncio event loop and thread and start a new one."""

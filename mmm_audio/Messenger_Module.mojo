@@ -44,6 +44,8 @@ struct Messenger(Copyable, Movable):
     a world other than `MMMWorld` - see `WorldIsMessagable`), and updating
     any parameters registered with it accordingly. Each data type has its own `update` function and `notify_update` which will return a Bool indicating whether the parameter was updated.
 
+    Conversely, it also allows Mojo to send messages back to Python, which can be handled by using MMMAudio.register_response_callback in the Python code.
+
     For example usage, see the MessengerExample.mojo file in the [Examples](../examples/index.md) folder.
     """
 
@@ -283,35 +285,121 @@ struct Messenger(Copyable, Movable):
 
 
     ## Sending messages out
+
+    @doc_hidden
+    def _out_name(mut self, name: String) -> String:
+        try:
+            return self.get_name_with_namespace(name)[]
+        except error:
+            print("Error occurred while sending message '", name, "'. Error: ", error)
+            return name
+
     def send_float(mut self, key: String, val: Float64):
-        self._out_messenger_manager[].update_float_msg(key, val)
-        
-        
+        """Send a Float64 to Python, to the callback registered with `MMMAudio.register_response_callback`.
+
+        Nothing is sent while Python has no callbacks registered.
+
+        Args:
+            key: A `String` to identify the message. If this Messenger has a namespace, Python receives it as "namespace.key".
+            val: The value to send.
+        """
+        if self._out_messenger_manager[].listening:
+            self._out_messenger_manager[].update_float_msg(self._out_name(key), val)
+
     def send_floats(mut self, key: String, vals: List[Float64]):
-        # Not sure if this needs to be a copy here, but I think it does initially
-        self._out_messenger_manager[].update_floats_msg(key, vals.copy())
+        """Send a List of Float64s to Python, to the callback registered with `MMMAudio.register_response_callback`.
+
+        Nothing is sent while Python has no callbacks registered.
+
+        Args:
+            key: A `String` to identify the message. If this Messenger has a namespace, Python receives it as "namespace.key".
+            vals: The values to send.
+        """
+        if self._out_messenger_manager[].listening:
+            self._out_messenger_manager[].update_floats_msg(self._out_name(key), vals.copy())
 
     def send_int(mut self, key: String, val: Int):
-        self._out_messenger_manager[].update_int_msg(key, val)
-    
+        """Send an Int to Python, to the callback registered with `MMMAudio.register_response_callback`.
+
+        Nothing is sent while Python has no callbacks registered.
+
+        Args:
+            key: A `String` to identify the message. If this Messenger has a namespace, Python receives it as "namespace.key".
+            val: The value to send.
+        """
+        if self._out_messenger_manager[].listening:
+            self._out_messenger_manager[].update_int_msg(self._out_name(key), val)
+
     def send_ints(mut self, key: String, vals: List[Int]):
-        self._out_messenger_manager[].update_ints_msg(key, vals.copy())
+        """Send a List of Ints to Python, to the callback registered with `MMMAudio.register_response_callback`.
+
+        Nothing is sent while Python has no callbacks registered.
+
+        Args:
+            key: A `String` to identify the message. If this Messenger has a namespace, Python receives it as "namespace.key".
+            vals: The values to send.
+        """
+        if self._out_messenger_manager[].listening:
+            self._out_messenger_manager[].update_ints_msg(self._out_name(key), vals.copy())
 
     def send_bool(mut self, key: String, val: Bool):
-        self._out_messenger_manager[].update_bool_msg(key, val)
+        """Send a Bool to Python, to the callback registered with `MMMAudio.register_response_callback`.
+
+        Nothing is sent while Python has no callbacks registered.
+
+        Args:
+            key: A `String` to identify the message. If this Messenger has a namespace, Python receives it as "namespace.key".
+            val: The value to send.
+        """
+        if self._out_messenger_manager[].listening:
+            self._out_messenger_manager[].update_bool_msg(self._out_name(key), val)
 
     def send_bools(mut self, key: String, vals: List[Bool]):
-        self._out_messenger_manager[].update_bools_msg(key, vals.copy())
+        """Send a List of Bools to Python, to the callback registered with `MMMAudio.register_response_callback`.
+
+        Nothing is sent while Python has no callbacks registered.
+
+        Args:
+            key: A `String` to identify the message. If this Messenger has a namespace, Python receives it as "namespace.key".
+            vals: The values to send.
+        """
+        if self._out_messenger_manager[].listening:
+            self._out_messenger_manager[].update_bools_msg(self._out_name(key), vals.copy())
 
     def send_string(mut self, key: String, val: String):
-        self._out_messenger_manager[].update_string_msg(key, val)
+        """Send a String to Python, to the callback registered with `MMMAudio.register_response_callback`.
+
+        Nothing is sent while Python has no callbacks registered.
+
+        Args:
+            key: A `String` to identify the message. If this Messenger has a namespace, Python receives it as "namespace.key".
+            val: The value to send.
+        """
+        if self._out_messenger_manager[].listening:
+            self._out_messenger_manager[].update_string_msg(self._out_name(key), val)
 
     def send_strings(mut self, key: String, vals: List[String]):
-        self._out_messenger_manager[].update_strings_msg(key, vals.copy())
-    
+        """Send a List of Strings to Python, to the callback registered with `MMMAudio.register_response_callback`.
+
+        Nothing is sent while Python has no callbacks registered.
+
+        Args:
+            key: A `String` to identify the message. If this Messenger has a namespace, Python receives it as "namespace.key".
+            vals: The values to send.
+        """
+        if self._out_messenger_manager[].listening:
+            self._out_messenger_manager[].update_strings_msg(self._out_name(key), vals.copy())
+
     def send_trig(mut self, key: String):
-        self._out_messenger_manager[].update_trig_msg(key)
-        pass
+        """Send a trigger to Python, to the callback registered with `MMMAudio.register_response_callback`.
+
+        Nothing is sent while Python has no callbacks registered.
+
+        Args:
+            key: A `String` to identify the message. If this Messenger has a namespace, Python receives it as "namespace.key".
+        """
+        if self._out_messenger_manager[].listening:
+            self._out_messenger_manager[].update_trig_msg(self._out_name(key))
 
 @doc_hidden
 struct Message[T: Copyable & Deinitable](Movable, Copyable):
@@ -420,9 +508,14 @@ struct MessengerManager(Movable, Copyable):
 
     var trigs_msg_pool: Dict[String, List[List[Bool]]]
     var trigs_msgs: Dict[String, Message[List[Bool]]]
-    
+
+    # Only used for outgoing messages: False until Python registers a callback, so
+    # that messages nobody reads (as in an exported plugin) don't pile up.
+    var listening: Bool
 
     def __init__(out self):
+
+        self.listening = False
 
         self.bool_msg_pool = Dict[String, List[Bool]]()
         self.bool_msgs = Dict[String, Message[Bool]]()
@@ -709,6 +802,21 @@ struct MessengerManager(Movable, Copyable):
     @always_inline
     def get_trigs(mut self, key: String) raises -> Optional[List[Bool]]:
         return _get_last(self.trigs_msgs, key)
+
+    def set_listening(mut self, listening: Bool):
+        """Turn outgoing messages on or off, discarding anything left from the last time they were on."""
+        if listening != self.listening:
+            self.bool_msgs.clear()
+            self.bools_msgs.clear()
+            self.float_msgs.clear()
+            self.floats_msgs.clear()
+            self.int_msgs.clear()
+            self.ints_msgs.clear()
+            self.string_msgs.clear()
+            self.strings_msgs.clear()
+            self.trig_msgs.clear()
+            self.trigs_msgs.clear()
+            self.listening = listening
 
     def empty_msg_dicts(mut self):
         _empty_msgs(self.bool_msgs, "Bool")

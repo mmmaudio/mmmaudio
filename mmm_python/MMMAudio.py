@@ -12,9 +12,10 @@ import multiprocessing as mp
 import queue
 from math import ceil
 from typing import Optional, Tuple, List
-from enum import IntEnum
+from enum import IntEnum, unique
 from collections import namedtuple
-import signal
+
+from mmm_python import ctrl_c
 
 class MouseGetter:
     _instance = None  # Singleton instance
@@ -65,6 +66,7 @@ class MouseGetter:
         return (x / self.width, y / self.height)
             
 
+@unique  # each value is an index into command_handlers
 class AudioCommand(IntEnum):
     STOP_PROCESS = 0
     START_AUDIO = 1
@@ -83,6 +85,7 @@ class AudioCommand(IntEnum):
     SET_SCREEN_DIMS = 14  # New command for screen dimensions
     GET_DEVICES = 15 # Command for getting audio devices when exported using PyInstaller
     POLL_MSGS = 16
+    SET_LISTENING = 17  # Whether any callbacks are registered for messages from Mojo
 
 class MMMAudio:
     """
@@ -197,12 +200,12 @@ class MMMAudio:
         from mmm_python import Scheduler
         self.response_callbacks = {}
         self.response_key_flags = []
-        self.response_scheduler = Scheduler()
+        self.response_scheduler = Scheduler(daemon=True)  # polling shouldn't keep Python running
         self.poll_rate = 0.01
 
         MMMAudio.instances.append(self)
 
-        signal.signal(signal.SIGINT, self._signal_handler)
+        ctrl_c.set_handler(self._handle_ctrl_c)
 
         self.start_process(audio_init_timeout)
 
@@ -226,13 +229,16 @@ class MMMAudio:
 
     @classmethod
     def exit_all(cls):
-        """Stop all instances and exit"""
+        """Stop all instances, every Scheduler and every OSCServer, and exit"""
         print("\nStopping all audio instances...")
+        ctrl_c.stop_threads()
         cls.stop_mouse()
         for instance in cls.instances:
             instance.stop_audio()
             instance.stop_process()
-        sys.exit(0)
+        # in a Qt callback, the script exits after app.exec() returns
+        if not ctrl_c.end_qt_loop():
+            sys.exit(0)
 
     @classmethod
     def start_mouse(cls):
@@ -283,8 +289,8 @@ class MMMAudio:
             cls._mouse_thread = None
         # print("[Main] Mouse tracking stopped")
 
-    def _signal_handler(self, signum, frame):
-        """Handle Ctrl+C signal"""
+    def _handle_ctrl_c(self):
+        """Stop everything and exit when Ctrl+C is pressed"""
         print("\nReceived Ctrl+C, stopping audio...")
         self.exit_all()
         
@@ -372,6 +378,7 @@ class MMMAudio:
         self.response_scheduler.sched(receive_message_loop())
         # self.response_scheduler = asyncio.create_task(receive_message_loop())
         
+        self._send_listening()
         self.command_queue.put((AudioCommand.START_AUDIO, None))
     
     def stop_audio(self):
@@ -498,16 +505,24 @@ class MMMAudio:
         Arguments:
             key: The key that the message is sent to.
             callback: A callback function to be ran when a message is received on the specified key. It is passed a list of everything sent to the key since the last poll, oldest first: values for send_float/int/bool/string, lists for send_floats/ints/bools/strings, and a single True for send_trig, however many trigs were sent.
-        
+
+        If the Messenger in Mojo has a namespace, the key is "namespace.key". Messages sent while no callbacks are registered are discarded. Once there is one, messages to any other key are discarded with a warning.
+
+        Callbacks run on the thread that polls Mojo, not on the main thread. GUI widgets can only be changed from the main thread, so in a GUI the callback should emit a Qt signal, as in examples/tests/TestRMSDisplay.py.
         """
         self.response_callbacks[key] = callback
-        
+        self._send_listening()
     
     def deregister_response_callback(self, key: str):
         """
         Remove a callback.
         """
         self.response_callbacks.pop(key, None)
+        self._send_listening()
+
+    def _send_listening(self):
+        """Tell Mojo whether there are any callbacks, so that it only sends messages that will be read."""
+        self.command_queue.put((AudioCommand.SET_LISTENING, bool(self.response_callbacks)))
         
     def poll_incoming_msgs(self, keys: list):
         """
@@ -884,6 +899,10 @@ class MMMAudio:
                 return True
             
                 
+            def handle_set_listening(args):
+                mmm_audio_bridge.set_listening(args)
+                return True
+
             command_handlers = [
                 handle_stop_process,      # 0
                 handle_start_audio,       # 1
@@ -902,6 +921,7 @@ class MMMAudio:
                 handle_set_screen_dims,   # 14
                 handle_get_devices,       # 15
                 handle_poll_incoming_msgs,  # 16
+                handle_set_listening,     # 17
             ]
 
             # =========================================================================
