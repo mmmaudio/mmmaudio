@@ -23,6 +23,18 @@
                 "showReuseMessage": true,
                 "clear": false
             }
+        },
+        {
+            "label": "Stop Python",
+            "type": "process",
+            "command": "/bin/sh",
+            "args": ["${workspaceFolder}/.vscode/stop_python.sh", "${workspaceFolder}"],
+            "presentation": {
+                "reveal": "never",
+                "close": true,
+                "showReuseMessage": false
+            },
+            "problemMatcher": []
         }
     ]
 }

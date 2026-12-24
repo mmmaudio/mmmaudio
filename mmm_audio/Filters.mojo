@@ -1397,9 +1397,21 @@ struct Biquad[num_chans: SIMDLength = 1](Movable, Copyable, PolyReset):
     # Transposed Direct Form II state
     var s1: MFloat[Self.num_chans]
     var s2: MFloat[Self.num_chans]
-    var nyquist: Float64
+    var nyquist99: Float64
 
     var sample_rate: Float64
+
+    # Coefficient cache: recomputed only when type, frequency, q or gain change
+    var b0: MFloat[Self.num_chans]
+    var b1: MFloat[Self.num_chans]
+    var b2: MFloat[Self.num_chans]
+    var a1: MFloat[Self.num_chans]
+    var a2: MFloat[Self.num_chans]
+    var last_freq: MFloat[Self.num_chans]
+    var last_q: MFloat[Self.num_chans]
+    var last_gain: MFloat[Self.num_chans]
+    var last_type: Int
+
     
     def __init__(out self, world: World):
         """Initialize the Biquad.
@@ -1410,7 +1422,16 @@ struct Biquad[num_chans: SIMDLength = 1](Movable, Copyable, PolyReset):
         self.s1 = MFloat[Self.num_chans](0.0)
         self.s2 = MFloat[Self.num_chans](0.0)
         self.sample_rate = world[].sample_rate
-        self.nyquist = world[].sample_rate * 0.5
+        self.nyquist99 = world[].sample_rate * 0.5 * 0.99
+        self.b0 = MFloat[Self.num_chans](0.0)
+        self.b1 = MFloat[Self.num_chans](0.0)
+        self.b2 = MFloat[Self.num_chans](0.0)
+        self.a1 = MFloat[Self.num_chans](0.0)
+        self.a2 = MFloat[Self.num_chans](0.0)
+        self.last_freq = MFloat[Self.num_chans](0.0)
+        self.last_q = MFloat[Self.num_chans](0.0)
+        self.last_gain = MFloat[Self.num_chans](0.0)
+        self.last_type = -1  # forces a computation on the first sample
 
     def reset(mut self):
         """Clears any leftover internal state so the filter starts clean after interruptions or discontinuities in the audio stream.""" 
@@ -1556,18 +1577,28 @@ struct Biquad[num_chans: SIMDLength = 1](Movable, Copyable, PolyReset):
         Returns:
             The next sample of the filtered output.
         """
-        var f2 = clip(frequency, 0.0, self.nyquist)
-        var q2 = max(q, 1e-6)
-        var coefs = self._compute_coefficients[filter_type](f2, q2, gain_db)
-        var b0 = coefs[0]
-        var b1 = coefs[1]
-        var b2 = coefs[2]
-        var a1 = coefs[3]
-        var a2 = coefs[4]
+        if (
+            self.last_type != filter_type._value
+            or frequency.ne(self.last_freq).reduce_or()
+            or q.ne(self.last_q).reduce_or()
+            or gain_db.ne(self.last_gain).reduce_or()
+        ):
+            self.last_type = filter_type._value
+            self.last_freq = frequency
+            self.last_q = q
+            self.last_gain = gain_db
+            var f2 = clip(frequency, 1.0, self.nyquist99)
+            var q2 = max(q, 1e-6)
+            var coefs = self._compute_coefficients[filter_type](f2, q2, gain_db)
+            self.b0 = coefs[0]
+            self.b1 = coefs[1]
+            self.b2 = coefs[2]
+            self.a1 = coefs[3]
+            self.a2 = coefs[4]
 
-        var y = sanitize(b0 * input + self.s1)
-        self.s1 = sanitize(b1 * input - a1 * y + self.s2)
-        self.s2 = sanitize(b2 * input - a2 * y)
+        var y = sanitize(self.b0 * input + self.s1)
+        self.s1 = sanitize(self.b1 * input - self.a1 * y + self.s2)
+        self.s2 = sanitize(self.b2 * input - self.a2 * y)
         return y
     
     @always_inline

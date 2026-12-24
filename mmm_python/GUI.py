@@ -60,7 +60,10 @@ class BipolarSpec(ControlSpec):
         return value if norm_val >= 0.5 else -value
 
 class Handle(QWidget):
-    """A convenience widget that combines a label, a slider, and a value display."""
+    """A convenience widget that combines a label, a slider, and a value display.
+
+    Horizontal: label, slider and value side by side. Vertical: label above the slider and value below it,
+    so vertical handles can sit next to each other like a row of faders."""
     def __init__(self, label: str, spec: ControlSpec = ControlSpec(), default: float = 0.0, callback=None, orientation=Qt.Horizontal, resolution: int = 1000, display_resolution: int = 2, run_callback_on_init: bool = False):
         super().__init__()
         self.resolution = resolution
@@ -68,10 +71,19 @@ class Handle(QWidget):
         self.display_resolution = display_resolution
         self.display = QLabel(f"{default:.{display_resolution}f}")
         self.label = QLabel(label)
-        self.layout = QHBoxLayout()
-        self.layout.addWidget(self.label)
-        self.layout.addWidget(self.handle)
-        self.layout.addWidget(self.display)
+        if orientation == Qt.Vertical:
+            self.layout = QVBoxLayout()
+            self.layout.setContentsMargins(0, 0, 0, 0)
+            self.label.setAlignment(Qt.AlignCenter)
+            self.display.setAlignment(Qt.AlignCenter)
+            self.layout.addWidget(self.label)
+            self.layout.addWidget(self.handle, 1, Qt.AlignHCenter)
+            self.layout.addWidget(self.display)
+        else:
+            self.layout = QHBoxLayout()
+            self.layout.addWidget(self.label)
+            self.layout.addWidget(self.handle)
+            self.layout.addWidget(self.display)
         self.setLayout(self.layout)
         self.handle.setMinimum(0)
         self.handle.setMaximum(resolution)
