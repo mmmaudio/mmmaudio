@@ -35,6 +35,66 @@
                 "showReuseMessage": false
             },
             "problemMatcher": []
+        },
+        {
+            "label": "MMMAudio: Export Graph",
+            "type": "shell",
+            "command": "pixi",
+            "args": [
+                "run",
+                "export_graph"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "MMMAudio: (PyInstaller) Create Template [Existing Graph]",
+            "type": "shell",
+            "command": "pixi",
+            "args": [
+                "run",
+                "create_template"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "MMMAudio: (PyInstaller) Create Template [Generate New Graph]",
+            "type": "shell",
+            "command": "pixi",
+            "args": [
+                "run",
+                "create_template_and_struct"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "MMMAudio: (PyInstaller) Create Executable",
+            "type": "shell",
+            "command": "pixi",
+            "args": [
+                "run",
+                "build_pyinstall"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "MMMAudio: (PyInstaller) Re-create Executable from Spec File",
+            "type": "shell",
+            "command": "pixi",
+            "args": [
+                "run",
+                "rebuild_executable"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "MMMAudio: (PyInstaller) Rebuild Binaries",
+            "type": "shell",
+            "command": "pixi",
+            "args": [
+                "run",
+                "rebuild_bins"
+            ],
+            "problemMatcher": []
         }
     ]
 }

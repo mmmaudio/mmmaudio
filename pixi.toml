@@ -41,7 +41,6 @@ create_template_and_struct = "python ./Exporters/PyExporter/format_pyinstall.py 
 build_pyinstall = "python ./Exporters/PyExporter/build_pyinstall.py False"
 rebuild_bins = "python ./Exporters/PyExporter/rebuild_bins.py"
 rebuild_executable = "python ./Exporters/PyExporter/build_pyinstall.py True"
-[tasks]
 export_graph = "python ./Exporters/export_helper.py"
 
 [dependencies]

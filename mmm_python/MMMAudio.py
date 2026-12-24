@@ -81,7 +81,7 @@ class AudioCommand(IntEnum):
     UPDATE_MOUSE = 13  # New command for mouse updates
     SET_SCREEN_DIMS = 14  # New command for screen dimensions
     GET_DEVICES = 15 # Command for getting audio devices when exported using PyInstaller
-    POLL_MSGS = 15
+    POLL_MSGS = 16
 
 class MMMAudio:
     """
@@ -483,6 +483,64 @@ class MMMAudio:
         self.command_queue.put((AudioCommand.SET_SCREEN_DIMS, (width, height)))
     
     # =========================================================================
+    # Message receiving methods
+    # =========================================================================
+    
+    
+    def register_response_callback(self, key: str, callback):
+        """
+        Register a callback function when Python receives a message from Mojo on a specific address. 
+        
+        Arguments:
+            key: The key that the message is sent to.
+            callback: A callback function to be ran when a message is received on the specified key.
+            data_flag: The data type of the incoming data. Options are:
+                int, ints, float, floats, bool, bools, string, strings, trig
+        
+        """
+        self.response_dict[key] = [[], [], 0]
+        self.response_callbacks[key] = callback
+        
+    
+    def deregister_response_callback(self, key: str):
+        """
+        Remove a callback.
+        """
+        self.response_callbacks.pop(key, None)
+        
+    def poll_incoming_msgs(self, keys: list):
+        """
+        Poll Mojo for outgoing messages. If a callback function is registered to a specific key, run that callback function for the incoming data.
+        """
+        
+        self.command_queue.put((AudioCommand.POLL_MSGS, (keys, 2048)))
+        
+        try:
+            response = self.response_queue.get(timeout=30.0)
+            
+            if response[0] == "MSG_RECEIVED":
+                key = response[1][0]
+                vals = response[1][1][0]
+                indexes = response[1][1][1]
+                num_lists = response[1][1][2]
+                
+                if vals != self.response_dict[key][0]:
+                    if num_lists != 1:
+                        formatted_vals = []
+                        for i in range(num_lists):
+                            formatted_vals.append(vals[indexes[i]:indexes[i+1]])
+                        self.response_callbacks[key](formatted_vals)
+                    else:
+                        self.response_callbacks[key](vals[indexes[0]:indexes[1]])
+                
+                    self.response_dict[key][0] = vals
+                
+                
+        except Exception as e:
+            print("Something went wrong")
+        
+  
+    # =========================================================================
     # Methods that need response from audio process
     # =========================================================================
     
@@ -859,7 +917,7 @@ class MMMAudio:
                 handle_update_mouse,      # 13
                 handle_set_screen_dims,   # 14
                 handle_get_devices,       # 15
-                handle_poll_incoming_msgs,          # 15
+                handle_poll_incoming_msgs,  # 16
             ]
 
             # =========================================================================
