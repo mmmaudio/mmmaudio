@@ -1,0 +1,7 @@
+if __name__ == "__main__":
+    multiprocessing.freeze_support()
+    restart_audio()
+    midi_task = asyncio.to_thread(midi_loop(default_settings["midi_in"], async_queue))
+
+    py5.run_sketch()
+    MMMMAudio.exit_all()

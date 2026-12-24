@@ -13,7 +13,6 @@ from math import ceil
 from typing import Optional, Tuple, List
 from enum import IntEnum
 from collections import namedtuple
-
 import signal
 
 class MouseGetter:
@@ -81,6 +80,8 @@ class AudioCommand(IntEnum):
     GET_SAMPLES = 12
     UPDATE_MOUSE = 13  # New command for mouse updates
     SET_SCREEN_DIMS = 14  # New command for screen dimensions
+    GET_DEVICES = 15 # Command for getting audio devices when exported using PyInstaller
+    POLL_MSGS = 15
 
 class MMMAudio:
     """
@@ -129,6 +130,29 @@ class MMMAudio:
 
         return ret_devices
 
+    def py_get_audio_devices(self):
+        self.command_queue.put((AudioCommand.GET_DEVICES, None))
+       
+        devices = {}
+        # Wait for response
+        try:
+            response = self.response_queue.get(timeout=30.0)
+            if response[0] == "DEVICES":
+
+                for i in range(len(response[1])//3):
+                    idx = i * 3
+
+                    devices[response[1][idx]] = {"max_input_channels": response[1][idx + 1]}
+                    devices[response[1][idx]]["max_output_channels"] = response[1][idx + 2]
+
+                return devices
+            else:
+                print(f"[Main] Unexpected response: {response[0]}")
+                # return np.zeros((samples, self.num_output_channels))
+        except Exception as e:
+            print(f"[Main] Error getting samples: {e}")
+            # return np.zeros((samples, self.num_output_channels))
+
     def __init__(
         self,
         blocksize: int = 64,
@@ -138,7 +162,8 @@ class MMMAudio:
         out_device: str | None = "default",
         graph_name: str = "FeedbackDelays",
         package_name: str = "examples",
-        audio_init_timeout: float = 10.0
+        audio_init_timeout: float = 10.0,
+        release: None | tuple[str, str] = None
     ):
         self.ctx = mp.get_context("spawn")
 
@@ -159,10 +184,18 @@ class MMMAudio:
         self.command_queue = self.ctx.Queue()
         self.response_queue = self.ctx.Queue()
         self.sample_rate = self.ctx.Value(ctypes.c_int, 0)
-        
+        self.release = release
         # Shared values for real-time parameter control
         self.shared_float_params = {}
         self.shared_int_params = {}
+        
+        
+        from mmm_python import Scheduler
+        self.response_callbacks = {}
+        self.response_key_flags = []
+        self.response_scheduler = Scheduler()
+        self.poll_rate = 0.01
+        self.response_dict = {}
 
         MMMAudio.instances.append(self)
 
@@ -276,7 +309,8 @@ class MMMAudio:
                 self.process_ready,
                 self.command_queue,
                 self.response_queue,
-                self.sample_rate
+                self.sample_rate,
+                self.release
             )
         )
         self.process.start()
@@ -316,10 +350,31 @@ class MMMAudio:
     
     def start_audio(self):
         """Start audio streaming in the audio process"""
+        from mmm_python import Scheduler
+        
+        
+        self.response_scheduler.stop_routs()
+        
+        
+        
+        async def receive_message_loop():
+            while True:
+                if len(self.response_callbacks):
+                    
+                    self.poll_incoming_msgs(list(self.response_callbacks))
+                        # self.clear_out_msgs()
+                await asyncio.sleep(self.poll_rate)
+        self.response_scheduler.start_thread()
+        self.response_scheduler.sched(receive_message_loop())
+        # self.response_scheduler = asyncio.create_task(receive_message_loop())
+        
         self.command_queue.put((AudioCommand.START_AUDIO, None))
     
     def stop_audio(self):
         """Stop audio streaming in the audio process"""
+        
+        self.response_scheduler.stop_routs()
+        
         self.command_queue.put((AudioCommand.STOP_AUDIO, None))
     
     def is_running(self) -> bool:
@@ -542,7 +597,8 @@ class MMMAudio:
         process_ready,
         command_queue,
         response_queue,
-        sample_rate_value
+        sample_rate_value,
+        release : None | tuple[str, str] = None
     ):
         """
         Main function for the audio process.
@@ -552,7 +608,7 @@ class MMMAudio:
         print(f"[Child] Python: {sys.version}", flush=True)
         import os
         import traceback
-        
+        msgs = {}
         pid = os.getpid()
         
         try:
@@ -568,8 +624,11 @@ class MMMAudio:
             # =========================================================================
             # Initialize Mojo bridge - PortAudio lives entirely on the Mojo side
             # =========================================================================
-
-            compiled = MMMAudio.compile(graph_name, package_name)
+            if not release:
+                compiled = MMMAudio.compile(graph_name, package_name)
+            else:
+                from mmm_python.graph_bridge import load_extension, ENGINE_NAME
+                compiled = load_extension(ENGINE_NAME, release[0]), release[1]
             if compiled is None:
                 raise RuntimeError(
                     f"could not compile graph '{graph_name}' from package '{package_name}'"
@@ -755,6 +814,34 @@ class MMMAudio:
                 mmm_audio_bridge.set_screen_dims((width, height))
                 return True
 
+            def handle_get_devices(args):
+                devices = mmm_audio_bridge.py_get_devices()
+                response_queue.put(("DEVICES", devices))
+                return True
+
+            
+            def handle_poll_incoming_msgs(args):
+                keys = args[0]
+                max_size = args[1]
+                mmm_audio_bridge.get_out_messages()
+                
+                
+                
+                for key in keys:
+                    if not key in msgs:
+                        msgs[key] = [[0 for _ in range(max_size)], [0 for _ in range(max_size)], 0]
+                mmm_audio_bridge.receive_messages(msgs)
+                
+                for key in msgs:
+                    
+                    response_queue.put(("MSG_RECEIVED", (key, msgs[key])))
+                    
+                mmm_audio_bridge.clear_out_msgs()
+            
+                
+                return True
+            
+                
             command_handlers = [
                 handle_stop_process,      # 0
                 handle_start_audio,       # 1
@@ -771,6 +858,8 @@ class MMMAudio:
                 handle_get_samples,       # 12
                 handle_update_mouse,      # 13
                 handle_set_screen_dims,   # 14
+                handle_get_devices,       # 15
+                handle_poll_incoming_msgs,          # 15
             ]
 
             # =========================================================================
