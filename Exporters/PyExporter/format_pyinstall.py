@@ -90,7 +90,7 @@ import os
 import asyncio
 {prelude}
 if sys.platform == "darwin":
-    cache_dir = f"{{Path.home()}}/Library/Caches/{q_graph_name}/matplotlib"
+    cache_dir = Path(f"{{Path.home()}}/Library/Caches/{q_graph_name}/matplotlib")
     cache_dir.mkdir(parents=True, exist_ok=True)
     os.environ["MPLCONFIGDIR"] = str(cache_dir) 
 
@@ -207,36 +207,5 @@ async def midi_loop(port, queue):
         file.write(json.dumps(pyinstaller_settings, indent=4))
 
 
-def with_new_struct():
-    q_graph_name = input("Graph Name: ")
-    q_project_path = input("Project path: ")
-    q4 = input("Would you like to use the default PySide6 GUI template? (you will have to create your own GUI and async handling if no): Y/n")
-    if not q_project_path:
-        q_project_path = "NewTemplate"
-
-    q_package_name = q_project_path.replace("/", ".")
-
-    Path(q_project_path).mkdir(parents=True, exist_ok=True)
-    Path(q_project_path + "/bin").mkdir(parents=True, exist_ok=True)
-
-    default_graph = f"""
-    from mmm_audio import *
-
-    comptime chans = 2
-
-    struct {q_graph_name}(Movable, Copyable):
-        def __init__(out self, world: World):
-
-            pass
-    
-        def next(mut self) -> MFloat[chans]:
-
-            return MFloat[chans](0.0)
-    """
-
-    with open(q_project_path + q_graph_name + ".mojo", "w", enconding="utf-8") as file: # type: ignore
-        file.write(default_graph)
-
-  
 if __name__ == "__main__":
     main()

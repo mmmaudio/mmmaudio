@@ -109,6 +109,7 @@ fi
         
             PyInstaller.__main__.run([
                 "--clean",
+                "-y",
                 f"--distpath={path}/dist",
                 path + f"/{paths["graph"]}.spec"
             ])
@@ -192,7 +193,7 @@ exe = EXE(pyz,
     bootloader_ignore_signals=False,
     strip=False,
     upx=True,
-    console=True,
+    console=False,
     disable_windowed_traceback=False,
     target_arch=None,
     codesign_identity=None,
@@ -214,6 +215,7 @@ app = BUNDLE(
     bundle_identifier="com.mmm_audio.{name}",
     info_plist={{
         "NSHighResolutionCapable": True,
+        "NSMicrophoneUsageDescription": "MMMAudio uses the audio input.",
     }},
 )
         """
@@ -227,7 +229,7 @@ def rebuild_from_spec():
     dlg = BuildDialog(True)
     
     if dlg.exec():
-            path, resources, extra_bins = dlg.get_output(True)
+            path = dlg.get_output(True)
     else:
         return
     
@@ -278,6 +280,7 @@ def rebuild_from_spec():
         
             PyInstaller.__main__.run([
                 "--clean",
+                "-y",
                 f"--distpath={path}/dist",
                 path + f"/{paths["graph"]}.spec"
             ])
