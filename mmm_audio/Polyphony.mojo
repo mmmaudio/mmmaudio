@@ -464,7 +464,7 @@ struct Poly(Movable, Copyable):
             return (counter, True) 
 
     def find_voice_and_trigger[T: PolyObject](mut self, mut poly_objects: List[T], trig: Bool) -> Int:
-        """Look for a free voice and trigger it if trig is True. This is used by `next_trig` and `next_mtrig`, which should normally be used instead.
+        """Look for a free voice and trigger it if trig is True. This is used by `next_trig` and `next_mtrig`.
 
         Parameters:
             T: The type of the PolyObjects that are being triggered. Inferred at compile time based on the type of the poly_objects list.
