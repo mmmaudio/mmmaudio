@@ -28,6 +28,7 @@ from std.origin import MutAnyOrigin, MutUntrackedOrigin
 from std.os import abort
 from std.python import Python, PythonObject
 from std.python.bindings import PythonModuleBuilder
+from std.sys import CompilationTarget
 
 
 # ---------------------------------------------------------------------------
@@ -478,6 +479,18 @@ struct PortAudio:
         # This suggests a desired latency to the device. The device may or may not be able to achieve that latency, but it will try.
         var latency = Float64(block_size) / sample_rate
 
+        # On Linux, one small block is too little for ALSA to buffer,
+        # especially with PipeWire or PulseAudio behind it, and the stream
+        # crackles. Ask for at least the device's own low-latency default. The
+        # callback still gets `block_size` frames at a time.
+        comptime if CompilationTarget.is_linux():
+            var device_latency: Float64
+            if is_input:
+                device_latency = info[].default_low_input_latency
+            else:
+                device_latency = info[].default_low_output_latency
+            latency = max(latency, device_latency)
+
         return PaStreamParameters(
             device=c_int(device),
             channel_count=c_int(channels),
@@ -511,8 +524,9 @@ struct PortAudio:
             input_channels: Ignored when there's no input device.
             output_channels: Ignored when there's no output device.
             block_size: Frames per callback (PortAudio's framesPerBuffer).
-                It's also what the stream asks the device for as its
-                hardware buffer size, by way of suggestedLatency - see
+                It's also the latency the stream asks the device for, by way
+                of suggestedLatency. On Linux that is raised to the device's
+                default low latency if the block is shorter - see
                 `_stream_parameters`.
             callback: A thin abi("C") function with the shape documented
                 above.
