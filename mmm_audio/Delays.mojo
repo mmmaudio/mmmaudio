@@ -12,6 +12,7 @@ from std.bit import next_power_of_two
 
 # would be great - but in order for this to mean something we need params in structs or 
 trait Tapable(Movable, Copyable):
+  """A trait for objects that can be tapped for delayed audio processing."""
   ...
 #     def tap[num_chans: SIMDLength](mut self, delay_samps: MInt[num_chans]) -> MFloat[num_chans]:
 #       ...

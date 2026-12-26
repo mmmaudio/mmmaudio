@@ -553,7 +553,7 @@ struct ADSREnv(Movable, Copyable, PolyReset):
 struct Compressor[num_chans: SIMDLength, ov_samp: TimesOversampling = TimesOversampling.none, filter_type: OversamplingFilter = OversamplingFilter.iir](Movable, Copyable):
     """Compressor from Nathan Ho's [Negative Compression web post](https://nathan.ho.name/posts/negative-compression/).
     
-    Params:
+    Parameters:
         num_chans: Number of channels of input/output.
         ov_samp: TimesOversampling factor for oversampling the input signal before compression.
         filter_type: [OversamplingFilter](Oversampling.md#struct-oversamplingfilter) type for the oversampling filter, used only when `ov_samp` is not `none`. Default is IIR, which adds only a few samples of latency but delays high frequencies more than low ones. FIR delays every frequency by the same amount, so use it when the compressed signal is mixed back with the original, as in parallel compression. Going up and back down, the FIR adds 44.5 samples at x2, 50.75 at x4, 53.375 at x8 and 54.4375 at x16 at 48 kHz and above, and more below 48 kHz (80.5 at x2 at 44.1 kHz). The latency is always fractional, so a dry signal needs an accurate fractional delay to line up in the treble. [ParallelCompressor](Envelopes.md#struct-parallelcompressor) handles this for you.

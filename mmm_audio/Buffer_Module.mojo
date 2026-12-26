@@ -11,6 +11,9 @@ struct SIMDBuffer[num_chans: SIMDLength = 2](Movable, Copyable):
     """A multi-channel audio buffer for storing audio data.
 
     Audio data is stored in the `data` variable as a `List[MFloat[Self.num_chans]]` where each `MFloat[Self.num_chans]` represents a single frame of audio data for all channels. For example, if `num_chans` is 2, each element of `data` would be an `MFloat[2]` where the first element is the sample value for the left channel and the second element is the sample value for the right channel.
+
+    Parameters:
+        num_chans: The number of channels in the buffer.
     """
     var data: List[MFloat[Self.num_chans]]
     var num_frames: Int

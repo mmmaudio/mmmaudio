@@ -508,7 +508,7 @@ class MMMAudio:
 
         If the Messenger in Mojo has a namespace, the key is "namespace.key". Messages sent while no callbacks are registered are discarded. Once there is one, messages to any other key are discarded with a warning.
 
-        Callbacks run on the thread that polls Mojo, not on the main thread. GUI widgets can only be changed from the main thread, so in a GUI the callback should emit a Qt signal, as in examples/tests/TestRMSDisplay.py.
+        Callbacks run on the thread that polls Mojo, not on the main thread. GUI widgets can only be changed from the main thread, so in a GUI use `GUIMessageReceiver` instead, as in examples/RMSDisplay.py.
         """
         self.response_callbacks[key] = callback
         self._send_listening()

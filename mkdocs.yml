@@ -76,7 +76,8 @@ nav:
       - Reverbs & Delay FX: api/ReverbsDelayFX.md
       - Sound File I/O: api/sound_file.md
       - Synthesizers: api/Synthesizers.md
-      - Utilities: api/functions.md
+      - Functions: api/functions.md
+      - Utilities: api/Utilities.md
       - Sinc Interpolation: api/SincInterpolator.md
     - Core Framework:
       - World: api/MMMWorld.md
