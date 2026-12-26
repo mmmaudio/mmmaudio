@@ -13,14 +13,26 @@ struct HilbertWindow(ComplexFFTProcessable):
     var window_size: Int
 
     def __init__(out self, world: World, window_size: Int):
+        """Initialize the HilbertWindow.
+
+        Args:
+            world: Pointer to the MMMWorld instance.
+            window_size: The size of the FFT window in samples.
+        """
         self.m = Messenger(world)
         self.radians = pi_over2
         self.window_size = window_size
 
     def get_messages(mut self) -> None:
+        """Does nothing, as HilbertWindow has no messages to receive. The angle is set by `Hilbert.next`."""
         pass
 
     def next_frame(mut self, mut complex: List[ComplexSIMD[DType.float64, 1]]) -> None:
+        """Rotate the phase of every bin by `radians`. The DC and Nyquist bins are set to 0.
+
+        Args:
+            complex: The complex frequency bins of the FFT, changed in place.
+        """
         complex[0] *= ComplexSIMD[DType.float64, 1](0.0, 0.0)
         complex[self.window_size//2] *= ComplexSIMD[DType.float64, 1](0.0, 0.0)
 
@@ -41,6 +53,13 @@ struct Hilbert[window_type: WindowType = WindowType.sine](Movable, Copyable):
     var delay_time: MFloat[]
 
     def __init__(out self, window_size: Int, hop_size: Int, world: World):
+        """Initialize the Hilbert transform.
+
+        Args:
+            window_size: The size of the FFT window in samples. This has to be a power of 2.
+            hop_size: The number of samples between FFT windows.
+            world: Pointer to the MMMWorld instance.
+        """
         self.world = world
         self.window_size = window_size
         self.hop_size = hop_size
@@ -71,6 +90,13 @@ struct Hilbert[window_type: WindowType = WindowType.sine](Movable, Copyable):
         return Tuple(delayed, o)
 
 struct SpectralFreezeWindow[window_size: Int](FFTProcessable):
+    """A stereo spectral freeze, to be used as the process of an [FFTProcess](FFTProcess.md/#struct-fftprocess).
+
+    While `frozen` is False, the audio passes through unchanged. While `frozen` is True, the magnitudes of the last window before the freeze are repeated, and the phases keep advancing at the rate they had at that moment.
+
+    Parameters:
+        window_size: The size of the FFT window in samples. This has to be a power of 2.
+    """
     var world: World
     var stored_mags: List[MFloat[2]]
     var prev_phases: List[MFloat[2]]
@@ -79,6 +105,11 @@ struct SpectralFreezeWindow[window_size: Int](FFTProcessable):
     var frozen: Bool
     
     def __init__(out self, world: World):
+        """Initialize the SpectralFreezeWindow. It starts out not frozen.
+
+        Args:
+            world: Pointer to the MMMWorld instance.
+        """
         self.world = world
         self.prev_phases = [MFloat[2](0.0) for _ in range(Self.window_size)]
         self.diff_phases = [MFloat[2](0.0) for _ in range(Self.window_size)]
@@ -87,6 +118,12 @@ struct SpectralFreezeWindow[window_size: Int](FFTProcessable):
         self.frozen = False
 
     def next_stereo_frame(mut self, mut mags: List[MFloat[2]], mut phases: List[MFloat[2]]) -> None:
+        """Store the current frame, or replace it with the stored one if `frozen` is True.
+
+        Args:
+            mags: The magnitudes of the left and right channels, changed in place.
+            phases: The phases of the left and right channels, changed in place.
+        """
         for i in range(Self.window_size//2):
             self.mono_mags[i] = (mags[i][0] + mags[i][1])
 

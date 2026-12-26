@@ -21,6 +21,7 @@ struct WavHeader(Movable, Copyable):
     var num_samples: UInt64
 
     def __init__(out self):
+        """Initialize an empty WavHeader, with all values set to 0."""
         self.file_size = 0
         self.audio_format = 0
         self.num_channels = 0
@@ -178,7 +179,9 @@ def find_chunk(data: List[UInt8], start_offset: Int, chunk_id: String) raises ->
 # ============================================================================
 
 def read_8bit_sample(data: List[UInt8], offset: Int) -> Float64:
-    """Read an 8-bit unsigned PCM sample and normalize it.
+    """Read an 8-bit unsigned PCM sample and normalize it to [-1.0, 1.0].
+
+    8-bit WAV samples are unsigned, so silence is stored as 128.
 
     Args:
         data: Raw WAV file bytes.
@@ -187,11 +190,7 @@ def read_8bit_sample(data: List[UInt8], offset: Int) -> Float64:
     Returns:
         The normalized sample value.
     """
-    var bytes = SIMD[DType.uint8, 1](
-        data[offset]
-    )
-    
-    return Float64(bitcast[DType.uint8, 1](bytes))/255.0
+    return (Float64(data[offset]) - 128.0) / 128.0
 
 
 def read_16bit_sample(data: List[UInt8], offset: Int) -> Float64:
@@ -389,6 +388,20 @@ def read_wav_samples(file_name: String, header: WavHeader, num_wavetables: Int =
     return samples^
 
 def get_sample(file_data: List[UInt8], offset: Int, bits_per_sample: Int, is_pcm: Bool, is_float: Bool) -> Float64:
+    """Read one sample from the bytes of a WAV file.
+
+    PCM samples can be 8, 16, 24 or 32 bits, and float samples can be 32 or 64 bits.
+
+    Args:
+        file_data: Raw WAV file bytes.
+        offset: Byte offset of the sample to read.
+        bits_per_sample: The number of bits in each sample.
+        is_pcm: Whether the samples are in PCM format.
+        is_float: Whether the samples are in IEEE float format. Ignored if is_pcm is True.
+
+    Returns:
+        The sample as a Float64, or 0.0 if the format isn't supported.
+    """
     var sample_value = 0.0
     if is_pcm:
         # PCM format

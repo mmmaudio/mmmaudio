@@ -309,6 +309,11 @@ struct LFSRNoise[num_chans: SIMDLength = 1](Copyable, Movable):
     var top_freq:               Float64
 
     def __init__(out self, world: World):
+        """Initialize the LFSRNoise.
+
+        Args:
+            world: Pointer to the MMMWorld instance.
+        """
         self.world                = world
         self.freq_mul             = 1.0 / world[].sample_rate
         self.top_freq             = world[].sample_rate / 2.0

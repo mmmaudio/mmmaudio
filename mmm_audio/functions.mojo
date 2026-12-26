@@ -124,6 +124,18 @@ def check_reversed[dtype: DType](
     in_min: SIMD[dtype, _],
     in_max: type_of(in_min)
 ) -> Tuple[type_of(in_min), type_of(in_min), MBool[in_min.length]]:
+    """Put the two ends of a range in order, swapping them in each lane where the minimum is greater than the maximum.
+
+    Parameters:
+        dtype: The data type of the SIMD vector. This parameter is inferred by the values passed to the function.
+
+    Args:
+        in_min: The minimum of the range.
+        in_max: The maximum of the range.
+
+    Returns:
+        The lower end of the range, the upper end of the range, and a mask that is True in the lanes that were swapped.
+    """
     var ins_reversed: MBool[in_min.length] = in_min.gt(in_max)
     var in_min2 = ins_reversed.select(in_max, in_min)
     var in_max2 = ins_reversed.select(in_min, in_max)
@@ -337,6 +349,17 @@ def linmap(x: MFloat[_], *points: Tuple[type_of(x), type_of(x)]) -> type_of(x):
     return points[length - 1][1]
 
 def py_to_float64(py_float: PythonObject) raises -> Float64:
+    """Convert a Python number to a Float64.
+
+    Args:
+        py_float: The Python object to convert.
+
+    Returns:
+        The value as a Float64.
+
+    Raises:
+        Error: If the object can't be converted to a Float64.
+    """
     return Float64(py=py_float)
 
 @always_inline
@@ -362,10 +385,32 @@ def clip[
 
 @always_inline
 def clip(x: Int, lo: Int, hi: Int) -> Int:
+    """Clips an Int to the specified range.
+
+    Args:
+        x: The value to clip.
+        lo: The minimum possible value.
+        hi: The maximum possible value.
+
+    Returns:
+        The clipped value.
+    """
     return min(max(x, lo), hi)
 
 @always_inline
 def wrap(x: Int, lo: Int, hi: Int) -> Int:
+    """Wraps an Int around a specified range.
+
+    The wrapped value is within the range [lo, hi), so the output can never equal hi. Returns the value unchanged if lo >= hi.
+
+    Args:
+        x: The value to wrap.
+        lo: The minimum of the range.
+        hi: The maximum of the range.
+
+    Returns:
+        The wrapped value.
+    """
     var range_size = hi - lo
     if range_size <= 0:
         return x
@@ -408,6 +453,21 @@ def wrap[
     return invalid_range.select(input, wrapped_sample)
 
 def fold[dtype: DType](x: SIMD[dtype, _], lo: type_of(x), hi: type_of(x)) -> type_of(x):
+    """Folds a sample into a specified range by reflecting it back at each end.
+
+    For example, with a range of 0 to 1, 1.2 becomes 0.8 and -0.2 becomes 0.2. The ends of the range can be given in either order.
+
+    Parameters:
+        dtype: The data type of the SIMD vector. This parameter is inferred by the values passed to the function.
+
+    Args:
+        x: The sample to fold.
+        lo: The minimum of the range.
+        hi: The maximum of the range.
+
+    Returns:
+        The folded value.
+    """
     var lo2, hi2, _ = check_reversed(lo, hi)
     var range_size = hi2 - lo2
     var wrapped = (x - lo2) % (2 * range_size)
@@ -925,9 +985,14 @@ def rotate_right_inplace[T: ImplicitlyCopyable & Deinitable](mut data: List[T], 
     _reverse_range(data, 0, len(data) - 1)  # Reverse entire array
 
 struct TopNPeaks(Movable,Copyable):
+    """Finds the N largest peaks in a list of values. A peak is a value that is greater than both of its neighbors, so the first and last values are never peaks.
+
+    The list used for sorting is kept between calls, so that it isn't allocated each time.
+    """
     var ordinal: List[Int]
 
     def __init__(out self):
+        """Initialize the TopNPeaks."""
         self.ordinal = List[Int]()
 
     def process(mut self, in_list: Span[Float64,...], N: Int, out_list: Span[mut=True,Int,...], thresh: Float64 = 100.0) -> Int:
@@ -1158,6 +1223,18 @@ def fast_tanh[dtype: DType, //](x: SIMD[dtype, _]) -> type_of(x):
     return (x2 * c * p + c) / q
 
 def all_lanes_equal[dtype: DType, width: SIMDLength](v: SIMD[dtype, width]) -> Bool:
+    """Check if all of the lanes of a SIMD vector have the same value.
+
+    Parameters:
+        dtype: The data type of the SIMD vector. This parameter is inferred by the values passed to the function.
+        width: The number of lanes in the SIMD vector. This parameter is inferred by the values passed to the function.
+
+    Args:
+        v: The SIMD vector to check.
+
+    Returns:
+        True if all lanes are equal, otherwise False.
+    """
     return (v.eq(v[0])).reduce_and()
 
 @doc_hidden

@@ -6,6 +6,33 @@ from std.pathlib import Path
 from std.random import random_float64, random_ui64
 from std.memory.alloc import unsafe_alloc
 
+def test_8bit_wav_samples() raises:
+    # 8-bit WAV samples are unsigned, with silence at 128
+    var data: List[UInt8] = [0, 64, 128, 192, 255]
+    var expected = [-1.0, -0.5, 0.0, 0.5, 127.0 / 128.0]
+    for i in range(len(data)):
+        assert_almost_equal(get_sample(data, i, 8, True, False), expected[i], "8-bit sample " + String(i))
+
+def test_TopNFreqs_sorting() raises:
+    # three peaks, whose order by amplitude is different from their order by frequency
+    var mags = List[Float64](length=513, fill=0.001)
+    mags[50] = 200.0
+    mags[100] = 50.0
+    mags[200] = 100.0
+    var phases = List[Float64](length=513, fill=0.0)
+
+    # 5 peaks are asked for, so the last 2 pairs are empty
+    var by_freq = TopNFreqs(48000.0, 1024, num_peaks=5, sort_by_freq=True)
+    by_freq.next_frame(mags, phases)
+    var by_amp = TopNFreqs(48000.0, 1024, num_peaks=5, sort_by_freq=False)
+    by_amp.next_frame(mags, phases)
+
+    var freq_order = [50, 100, 200, 0, 0]
+    var amp_order = [50, 200, 100, 0, 0]
+    for i in range(5):
+        assert_almost_equal(by_freq.get_features()[i * 2], Float64(freq_order[i]) * 48000.0 / 1024.0, "sort_by_freq=True, pair " + String(i), atol=1e-6)
+        assert_almost_equal(by_amp.get_features()[i * 2], Float64(amp_order[i]) * 48000.0 / 1024.0, "sort_by_freq=False, pair " + String(i), atol=1e-6)
+
 def test_Changed() raises:
     # Test with Bool
     var changed_bool = Changed(False)

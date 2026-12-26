@@ -147,6 +147,18 @@ def splay[num_input_channels: Int](input: MFloat[num_input_channels], world: Wor
     return out
 
 def make_mul_list[num_speakers: Int, simd_out_size: Int, pan_points: Int]() -> Array[MFloat[simd_out_size], pan_points]:
+    """Compute a table of cosine panning gains. Meant to be computed at compile time, as in `splay_n`.
+
+    The pan points are evenly spaced from the first speaker to the last. At each one, only the speakers closer than one speaker width get a gain above 0.
+
+    Parameters:
+        num_speakers: The number of speakers to pan across.
+        simd_out_size: The size of the SIMD vectors in the table. Must be a power of two that is at least as large as num_speakers.
+        pan_points: The number of pan positions in the table.
+
+    Returns:
+        One SIMD vector for each pan point, with the gain of each speaker.
+    """
     var js = MFloat[simd_out_size]()
     comptime for j in range(simd_out_size):
         js[j] = Float64(j)
@@ -533,6 +545,10 @@ struct VBAP2D[num_speakers: Int = 4, simd_out_size: Int = 4](Movable, Copyable):
     An implementation of VBAP (Vector Base Amplitude Panning). Pans a mono sample to a 2D array of N speakers of arbitrary positions in radians that are equidistant from the listener.
     For more on VBAP see the paper written by Ville Pulkki:
     https://www.audiolabs-erlangen.de/media/pages/resources/aps-w23/papers/935eb793db-1663358804/sap_Pulkki1997.pdf .
+
+    Parameters:
+        num_speakers: The number of speakers.
+        simd_out_size: The number of channels of the SIMD output vector. Must be a power of two that is at least as large as num_speakers.
     """
     var speaker_positions: Array[Float64, Self.num_speakers]
     var speaker_unit_vectors: List[MFloat[2]]

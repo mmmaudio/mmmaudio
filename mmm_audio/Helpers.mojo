@@ -7,6 +7,7 @@ struct SpeakerHelper(Movable, Copyable):
     Helper Struct for loading speaker arrays from JSON files.
     """
     def __init__(out self):
+        """Initialize the SpeakerHelper. All of its functions are static, so there is usually no need to create one."""
         pass
 
     @staticmethod

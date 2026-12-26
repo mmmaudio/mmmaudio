@@ -9,6 +9,7 @@ struct RisingBoolDetector[num_chans: SIMDLength = 1](Movable, Copyable):
     var state: MBool[Self.num_chans]
 
     def __init__(out self):
+        """Initialize the RisingBoolDetector. The previous state starts as False, so a first input of True counts as a rising edge."""
         self.state = MBool[Self.num_chans](fill=False)
         
     def next(mut self, trig: MBool[Self.num_chans]) -> MBool[Self.num_chans]:

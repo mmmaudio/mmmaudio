@@ -12,6 +12,10 @@ from mmm_audio.Recorder_Module import Recorder
 
 
 trait PolyObject(Movable, Copyable):
+    """A voice that can be controlled by [Poly](Polyphony.md#struct-poly). Implement this trait in the struct for a single voice, and give Poly a List of them.
+
+    `check_active` is required. Implement `set_trigger` for voices that are triggered (`next_trig` and `next_mtrig`), or `set_gate` for voices that are opened and closed (`next_gate` and `next_mgate`).
+    """
     def check_active(mut self) -> Bool:
         """A required, user defined function to check if the voice is active. This is usually done by checking if the envelope is active or if the Line has reached its end. This function is used internally by Poly to keep track of which voices are active and which are not.
 
@@ -147,6 +151,19 @@ struct Poly(Movable, Copyable):
         trig: Bool, 
         call_back: def(mut poly_object: T, trig: Bool) capturing -> None
     ) -> Int:
+        """The same as the other version of `next_trig`, but also calls `call_back` with the voice that was triggered, so that its parameters can be set.
+
+        Parameters:
+            T: The type of the PolyObjects that are being triggered. Inferred at compile time based on the type of the poly_objects list.
+
+        Args:
+            poly_objects: A list of structs conforming to the PolyObject trait. This is the list of PolyObjects that we are controlling.
+            trig: Triggers a free voice when it is True.
+            call_back: A function called with the triggered PolyObject and the value of trig. It is not called if no voice was triggered.
+
+        Returns:
+            The index of the voice that was triggered, or -1 if no voice was triggered.
+        """
         self._reset[audio_control = 0](poly_objects)
         var voice_index = self.find_voice_and_trigger(poly_objects, trig)
         if voice_index != -1:
@@ -198,6 +215,15 @@ struct Poly(Movable, Copyable):
                     call_back(poly_objects[free_voice], vals)
     
     def next_mtrig[T: PolyObject, call_back: def (mut poly_object: T, mut vals: List[Float64]) capturing -> None](mut self, mut poly_objects: List[T]):
+        """Convenience function triggered by Python messages. The same as the List[Int] version of `next_mtrig`, but for messages sent from Python as a List[Float64] with `send_floats`.
+
+        Parameters:
+            T: The type of the PolyObjects that are being triggered. Inferred at compile time based on the type of the poly_objects list.
+            call_back: A function called whenever a new trigger is received from Python. It gets the PolyObject that was triggered and the list that was sent.
+
+        Args:
+            poly_objects: A list of structs conforming to the PolyObject trait. This is the list of PolyObjects that we are controlling.
+        """
         self._reset[audio_control = 1](poly_objects)
         var vals = List[Float64]()
         for i in range(self.num_voices):
@@ -209,6 +235,15 @@ struct Poly(Movable, Copyable):
                     call_back(poly_objects[free_voice], vals)
 
     def next_mtrig[T: PolyObject, call_back: def (mut poly_object: T, mut val: Int) capturing -> None](mut self, mut poly_objects: List[T]):
+        """Convenience function triggered by Python messages. The same as the List[Int] version of `next_mtrig`, but for messages sent from Python as an Int with `send_int`.
+
+        Parameters:
+            T: The type of the PolyObjects that are being triggered. Inferred at compile time based on the type of the poly_objects list.
+            call_back: A function called whenever a new trigger is received from Python. It gets the PolyObject that was triggered and the value that was sent.
+
+        Args:
+            poly_objects: A list of structs conforming to the PolyObject trait. This is the list of PolyObjects that we are controlling.
+        """
         self._reset[audio_control = 1](poly_objects)
         var val: Int = 0
         for i in range(self.num_voices):
@@ -220,6 +255,15 @@ struct Poly(Movable, Copyable):
                     call_back(poly_objects[free_voice], val)
     
     def next_mtrig[T: PolyObject, call_back: def (mut poly_object: T, mut val: Float64) capturing -> None](mut self, mut poly_objects: List[T]):
+        """Convenience function triggered by Python messages. The same as the List[Int] version of `next_mtrig`, but for messages sent from Python as a Float64 with `send_float`.
+
+        Parameters:
+            T: The type of the PolyObjects that are being triggered. Inferred at compile time based on the type of the poly_objects list.
+            call_back: A function called whenever a new trigger is received from Python. It gets the PolyObject that was triggered and the value that was sent.
+
+        Args:
+            poly_objects: A list of structs conforming to the PolyObject trait. This is the list of PolyObjects that we are controlling.
+        """
         self._reset[audio_control = 1](poly_objects)
         var val: Float64 = 0.0
         for i in range(self.num_voices):
@@ -332,6 +376,17 @@ struct Poly(Movable, Copyable):
         mut self, 
         mut poly_objects: List[T]
     ):
+        """The same as the List[Int] version of `next_mgate`, but for messages sent from Python as a List[Float64], so that notes can have fractional (microtonal) note numbers.
+
+        The first value in the message is the note and the second is the velocity. A velocity above 0 opens the gate of a free voice, and a velocity of 0 closes the gate of the voice playing that note.
+
+        Parameters:
+            T: The type of the PolyObjects that are being triggered. Inferred at compile time based on the type of the poly_objects list.
+            call_back: A function called whenever a gate is opened or closed. It gets the PolyObject and the list that was sent.
+
+        Args:
+            poly_objects: A list of structs conforming to the PolyObject trait. This is the list of PolyObjects that we are controlling.
+        """
         self._reset[audio_control = 1](poly_objects)
 
         if self.world[].top_of_block():
@@ -409,6 +464,18 @@ struct Poly(Movable, Copyable):
             return (counter, True) 
 
     def find_voice_and_trigger[T: PolyObject](mut self, mut poly_objects: List[T], trig: Bool) -> Int:
+        """Look for a free voice and trigger it if trig is True. This is used by `next_trig` and `next_mtrig`, which should normally be used instead.
+
+        Parameters:
+            T: The type of the PolyObjects that are being triggered. Inferred at compile time based on the type of the poly_objects list.
+
+        Args:
+            poly_objects: A list of structs conforming to the PolyObject trait. This is the list of PolyObjects that we are controlling.
+            trig: Triggers a free voice when it is True.
+
+        Returns:
+            The index of the voice that was triggered, or -1 if trig is False or all voices are active.
+        """
         var trigger_grain = self._find_free_voice(poly_objects, trig)
 
         if trigger_grain != -1:
@@ -583,6 +650,11 @@ struct GrainAll(GrainObject):
     var buf_phase: Float64
 
     def __init__(out self, world: World):
+        """Initialize the GrainAll.
+
+        Args:
+            world: Pointer to the MMMWorld instance.
+        """
         self.world = world  
         self.start_frame = 0
         self.buf_ratio = 1.0
@@ -607,21 +679,46 @@ struct GrainAll(GrainObject):
 
     # These are the functions that need to be implemented for the PolyObject trait:
     def check_active(mut self) -> Bool:
+        """Check if the grain is playing.
+
+        Returns:
+            True from when the grain is triggered until it reaches its end, otherwise False.
+        """
         return self.active
 
     def set_trigger(mut self, trigger: Bool):
+        """Set the trigger of the grain. This is called by Poly.
+
+        Args:
+            trigger: When this is True, the grain starts and becomes active.
+        """
         self.trigger = trigger
         if trigger:
             self.active = True
     # ------------------------------------------------
 
     def set_env_trigger(mut self, trigger: Bool):
+        """Set the envelope trigger of the grain.
+
+        Args:
+            trigger: The new value of the envelope trigger.
+        """
         self.env_trigger = trigger
 
     def get_env_trigger(self) -> Bool:
+        """Get the envelope trigger of the grain.
+
+        Returns:
+            The value last set by `set_env_trigger`.
+        """
         return self.env_trigger
     
     def set_user_defined_env(mut self, env_points: Span[Tuple[Float64, Float64], _]):
+        """Set the envelope that is used when the win_type of the grain is WindowType.user_defined.
+
+        Args:
+            env_points: A list of (time, value) tuples that define the envelope. The times and values should be between 0 and 1.
+        """
         self.user_defined_env.clear()
         self.user_defined_env.extend(env_points)
 
@@ -702,6 +799,7 @@ struct GrainAll(GrainObject):
         return sample
 
     def reset(mut self):
+        """Stop the grain and clear its trigger."""
         self.active = False
         self.trigger = False
 
@@ -853,6 +951,11 @@ struct Grain(GrainObject):
 struct TGrains[T: GrainObject = Grain[], win_type: WindowType = WindowType.hann, custom_curve: WindowType = WindowType.none](Movable, Copyable, PolyReset):
     """
     Triggered granular synthesis. Each trigger starts a new grain.
+
+    Parameters:
+        T: The type of grain to use. Must conform to the GrainObject trait.
+        win_type: The type of window to apply to each grain. If win_type is WindowType.user_defined, the envelope set with `set_env_points` is used as the window.
+        custom_curve: If win_type is WindowType.user_defined, applies a custom curve to the user defined envelope.
     """
     var num_grains: Int
     var grains: List[Self.T] 

@@ -98,15 +98,22 @@ class Handle(QWidget):
             self.update()
         
     def update(self):
+        """Show the current value in the display and pass it to the callback. This is called whenever the slider moves."""
         v = self.get_value()
         self.display.setText(f"{v:.{self.display_resolution}f}")
         if self.callback:
             self.callback(v)
 
     def get_value(self):
+        """Get the current value of the control, in the range of its ControlSpec"""
         return self.spec.unnormalize(self.handle.value() / self.resolution)
     
     def set_value(self, value: float):
+        """Set the value of the control and move the slider to it. The callback is called if the slider moves.
+
+        Args:
+            value: The new value, in the range of the ControlSpec. Values outside of the range are clipped.
+        """
         value = self.spec.normalize(clip(value, self.spec.min, self.spec.max))
         self.handle.setValue(round(value * self.resolution))
         
@@ -224,6 +231,25 @@ class Slider2D(QWidget):
         
 
 class MPlot(QWidget):
+    """
+    A 2D scatter plot that can be clicked and dragged on, and can highlight one of its points.
+
+    The callback is called when the mouse is pressed, dragged or scrolled inside of the plot. Its arguments are:
+        - `view`: This MPlot.
+        - `x`, `y`: The position of the mouse, in the coordinates of the plot.
+        - `button`: The mouse button that is pressed, or the scroll direction.
+        - `is_dragging`: True if the mouse is being dragged, False for a press or a scroll.
+        - `key`: The modifier keys that are held down, joined with "+" (e.g. "shift+cmd"), or None.
+        - `dblclick`: True for a double click.
+        - `step`: The number of scroll steps, or None if this isn't a scroll.
+
+    Args:
+        points: A NumPy array of shape (num_points, 2) with the x and y of each point.
+        mouse_callback: The function to call for mouse events.
+        xlabel: The label of the x axis.
+        ylabel: The label of the y axis.
+        parent: The parent widget.
+    """
     def __init__(self, points, mouse_callback=None, xlabel=None, ylabel=None, parent=None):
         super().__init__(parent)
         self.mouse_callback = mouse_callback
@@ -365,6 +391,11 @@ class MPlot(QWidget):
             self.canvas.blit(self.ax.bbox)
 
     def highlight_index(self, idx):
+        """Highlight one of the points, replacing the previous highlight.
+
+        Args:
+            idx: The index of the point. Does nothing if this is None or out of range.
+        """
         if idx is None or idx < 0 or idx >= len(self._points):
             return
         self._highlight_index = idx
@@ -380,6 +411,14 @@ class MPlot(QWidget):
 
 
 class MWaveform(QWidget):
+    """
+    A plot of a whole waveform with lines at its slice points, that can highlight a section of it.
+
+    Args:
+        wave: A 1D NumPy array of samples.
+        slice_points: The positions of the slices in samples, or None for no lines.
+        parent: The parent widget.
+    """
     def __init__(self, wave, slice_points, parent=None):
         super().__init__(parent)
         self._slice_points = slice_points
@@ -423,6 +462,12 @@ class MWaveform(QWidget):
             self.canvas.blit(self.ax.bbox)
 
     def highlight(self, start_frame, num_frames):
+        """Highlight a section of the waveform, replacing the previous highlight. The section is cut off at the ends of the waveform.
+
+        Args:
+            start_frame: The first sample of the section.
+            num_frames: The length of the section in samples. Does nothing if this is 0 or less.
+        """
         if num_frames <= 0 or self._wave_length <= 0:
             return
 

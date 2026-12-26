@@ -11,6 +11,10 @@ from std.origin import MutUntrackedOrigin
 from std.os import abort
 
 struct Environment(Movable, Copyable):
+    """The state that is shared by everything in the audio graph: the audio settings, the current input samples, the mouse position, the position in the audio block, the message queues, and the lookup tables for oscillators, windows and sinc interpolation.
+
+    It is created by the audio engine. Users should access it through the functions of [MMMWorld](MMMWorld.md#struct-mmmworld).
+    """
     var block_size: Int
     var num_in_chans: Int
     var num_out_chans: Int
@@ -34,6 +38,13 @@ struct Environment(Movable, Copyable):
     var sinc_interpolator16: SincInterpolator[8, 15]
 
     def __init__(out self, block_size: Int = 64, num_in_chans: Int = 2, num_out_chans: Int = 2):
+        """Initialize the Environment and compute its lookup tables.
+
+        Args:
+            block_size: The number of samples in an audio block.
+            num_in_chans: The number of audio input channels.
+            num_out_chans: The number of audio output channels.
+        """
         self.block_size = block_size
         self.num_in_chans = num_in_chans
         self.num_out_chans = num_out_chans
@@ -444,6 +455,10 @@ struct OscType(Equatable, ImplicitlyCopyable, Intable):
 
 @fieldwise_init
 struct TimesOversampling(Equatable, ImplicitlyCopyable):
+    """The amount of oversampling used by a struct, passed as a parameter.
+
+    Use one of the predefined values: `TimesOversampling.none` (no oversampling), `x2`, `x4`, `x8` or `x16`.
+    """
     var times: Int
 
     comptime none = TimesOversampling(1)

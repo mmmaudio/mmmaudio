@@ -332,6 +332,18 @@ struct SpanInterpolator(Movable, Copyable):
     @always_inline
     @staticmethod
     def idx_in_range[num_chans: SIMDLength = 1](data: Span[MFloat[num_chans], _], idx: Int) -> Bool:
+        """Check if an index is inside of the data.
+
+        Parameters:
+            num_chans: Number of channels in the data.
+
+        Args:
+            data: The data to check against.
+            idx: The index to check.
+
+        Returns:
+            True if idx is a valid index of data, otherwise False.
+        """
         return idx >= 0 and idx < len(data)
 
     # Once structs are allowed to have static variables, the since table will be stored in here so that 
@@ -401,6 +413,21 @@ struct SpanInterpolator(Movable, Copyable):
     @always_inline
     @staticmethod
     def read_none[num_chans: SIMDLength = 1, bWrap: Bool = True, mask: Int = 0, bClip: Bool = False](data: Span[MFloat[num_chans], _], idx: Int) -> type_of(data[0]):
+        """Read a value from a `Span[MFloat[num_chans], _]` at an integer index, with no interpolation.
+
+        Parameters:
+            num_chans: Number of channels in the data.
+            bWrap: Whether to wrap the index if it goes out of bounds. This takes priority over bClip.
+            mask: Bitmask for wrapping indices, used if bWrap is True. If 0, standard modulo wrapping is used. If nonzero, it must be one less than the length of the data, which must be a power of two.
+            bClip: Whether to clip the index to the first or last value if it goes out of bounds.
+
+        Args:
+            data: The data to read from.
+            idx: The index to read.
+
+        Returns:
+            The value at the index. If the data is empty, or the index is out of bounds and neither wrapped nor clipped, this is 0.0.
+        """
         if len(data) == 0:
             return 0.0
         check_wrap_mask[mask](len(data))

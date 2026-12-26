@@ -157,7 +157,13 @@ struct Play(Movable, Copyable):
 
     @always_inline
     def get_relative_phase(mut self) -> Float64:
+        """Get the current position in the section of the buffer that is being played.
+
+        Returns:
+            The current phase divided by the phase at which playback ends or loops, so 0.0 is the start of the section and 1.0 is the end.
+        """
         return self.impulse.phase / self.reset_phase_point
 
     def reset_phase(mut self):
+        """Set the phase back to 0, the start of the section that is being played."""
         self.impulse.phase = 0.0

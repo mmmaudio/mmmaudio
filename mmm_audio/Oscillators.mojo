@@ -523,47 +523,6 @@ struct Osc[num_chans: SIMDLength = 1, interp: Interp = Interp.linear, ov_samp: T
                     self.last_phase = phase
             return self.downsampler.value().get_sample()
 
-struct OscBank[num: Int](Movable, Copyable):
-    """A convenience struct for processing a bank of Osc's with fixed frequencies. The number are indicated by the num parameter. Each output can be accessed via index.
-
-    Parameters:
-        num: The total number of Oscillators.
-    """
-    comptime simd_width = simd_width_of[DType.float64]() * 2
-    comptime num_simd = Self.num // Self.simd_width + (1 if Self.num % Self.simd_width != 0 else 0)
-    var oscs : List[Osc[Self.simd_width]]
-    var freqs: List[MFloat[Self.simd_width]]
-
-    def __init__(out self, world: World):
-        self.oscs = [Osc[Self.simd_width](world) for _ in range(Self.num_simd)]
-        self.freqs = [MFloat[Self.simd_width](rrand(100.0, 2000.0)) for _ in range(Self.num_simd)]
-
-    def set_freq(mut self, index: Int, freq: Float64):
-        """Set the frequency of a specific oscillator in the bank.
-
-        Args:
-            index: Index of the oscillator to retune.
-            freq: Frequency in Hertz to assign.
-        """
-        var simd_index = index // Self.simd_width
-        var lane_index = index % Self.simd_width
-        if simd_index < Self.num_simd:
-            self.freqs[simd_index][lane_index] = freq
-
-    def next[osc_type: OscType = OscType.sine](mut self) -> Float64:
-        """Generate the next sample from the oscillator bank.
-
-        Parameters:
-            osc_type: Waveform type used by each oscillator in the bank.
-
-        Returns:
-            The averaged output of all oscillators in the bank.
-        """
-        var out = MFloat[Self.simd_width](0.0)
-        for i in range(Self.num_simd):
-            out += self.oscs[i].next[osc_type=osc_type](self.freqs[i])
-        return out.reduce_add() / Float64(Self.num) 
-
 struct LFOsc[num_chans: SIMDLength = 1, ov_samp: TimesOversampling = TimesOversampling.none] (Movable, Copyable):
     """A low-frequency oscillator with multiple waveform options.
     
@@ -741,9 +700,19 @@ struct Dust[num_chans: SIMDLength = 1] (Movable, Copyable):
         return tick
 
     def get_phase(self) -> MFloat[self.num_chans]:
+        """Get the current phase of the internal impulse generator.
+
+        Returns:
+            The phase of each channel.
+        """
         return self.impulse.phase
 
     def set_phase(mut self, phase: MFloat[self.num_chans]):
+        """Set the phase of the internal impulse generator.
+
+        Args:
+            phase: The new phase of each channel.
+        """
         self.impulse.phase = phase
 
 
@@ -754,6 +723,11 @@ struct TTrig(Movable, Copyable):
     var world: World
 
     def __init__(out self, world: World):
+        """Initialize the TTrig.
+
+        Args:
+            world: Pointer to the MMMWorld instance.
+        """
         self.counter = 0
         self.world = world
 
@@ -917,6 +891,9 @@ struct Sweep[num_chans: SIMDLength = 1](Movable, Copyable):
 struct Line[num_chans: SIMDLength = 1](Movable, Copyable):
     """
         A Line between start and end that takes dur seconds to complete. Line has 3 modes: linear, exponential, and curve. The standard .next function is linear, .exp is exponential, and .curve uses lincurve to warp the output.
+
+    Parameters:
+        num_chans: Number of channels to process in parallel.
     """
 
     var phase: MFloat[Self.num_chans]

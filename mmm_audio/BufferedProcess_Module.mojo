@@ -23,12 +23,23 @@ trait BufferedProcessable(Movable, Copyable, Deinitable):
       they may have sent to this process. Put your [Messenger](Messenger.md) message retrieval code here. (e.g. `self.messenger.update("param_name", self.param)`)
     """
     def next_window(mut self, mut samples: List[Float64]) -> None:
+        """Process one window of a mono signal. Called each time a full window of samples is ready.
+
+        Args:
+            samples: The window of input samples. Replace these with the samples to output.
+        """
         return None
 
     def next_stereo_window(mut self, mut samples: List[MFloat[2]]) -> None:
+        """Process one window of a stereo signal. Called each time a full window of samples is ready.
+
+        Args:
+            samples: The window of input samples. Replace these with the samples to output.
+        """
         return None
     
     def get_messages(mut self) -> None:
+        """Retrieve messages from Python. Called at the top of each audio block. Put Messenger updates here."""
         return None
 
 struct BufferedProcess[T: BufferedProcessable, output: Bool = True, input_window_shape: WindowType = WindowType.hann, output_window_shape: WindowType = WindowType.hann](Movable, Copyable):
@@ -62,6 +73,11 @@ struct BufferedProcess[T: BufferedProcessable, output: Bool = True, input_window
     var output_attenuation_window: List[Float64]
 
     def get_process(mut self) -> ref[self.process] Self.T:
+        """Get the user defined struct, to read its values or change its settings.
+
+        Returns:
+            A reference to the user defined struct.
+        """
         return self.process
 
     def __init__(out self, world: World, var process: Self.T, window_size: Int, hop_size: Int, hop_start: Int = 0):

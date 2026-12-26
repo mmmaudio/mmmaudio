@@ -55,6 +55,11 @@ struct OnsetMetric(Equatable, ImplicitlyCopyable, Writable):
             return OnsetMetric.complex_domain
 
     def write_to(self, mut writer: Some[Writer]):
+        """Write the name of the metric, so that it can be printed.
+
+        Args:
+            writer: The writer to write to.
+        """
         if self._value == OnsetMetric.energy._value:
             writer.write("OnsetMetric: energy")
         elif self._value == OnsetMetric.high_frequency_content._value:

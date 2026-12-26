@@ -103,9 +103,21 @@ struct Lags[num_lags: Int](Movable, Copyable):
     var lags : List[Lag[Self.simd_width]]
 
     def __init__(out self, world: World, lag_time: Float64 = 0.1):
+        """Initialize the Lags with the sample rate of the world.
+
+        Args:
+            world: Pointer to the MMMWorld instance.
+            lag_time: The lag time in seconds for all lags.
+        """
         self.lags = [Lag[Self.simd_width](world, lag_time) for _ in range(Self.num_simd)]
 
     def __init__(out self, sr: Float64, lag_time: Float64 = 0.1):
+        """Initialize the Lags with a specific sample rate. Use this if the lags aren't processed once per audio sample.
+
+        Args:
+            sr: The number of times per second the lags are processed.
+            lag_time: The lag time in seconds for all lags.
+        """
         self.lags = [Lag[Self.simd_width](sr, lag_time) for _ in range(Self.num_simd)]
 
     def next(mut self, vals: Span[MFloat[1], _]):
@@ -138,11 +150,25 @@ struct Lags[num_lags: Int](Movable, Copyable):
             self.lags[i].set_lag_time(lag)
 
     def __getitem__(self, idx: Int) -> Float64:
+        """Get the current output of one of the lags.
+
+        Args:
+            idx: The index of the lag.
+
+        Returns:
+            The lagged value.
+        """
         var simd_index = idx // Self.simd_width
         var lane_index = idx % Self.simd_width
         return self.lags[simd_index].lagged[lane_index]
 
     def __setitem__(mut self, idx: Int, value: Float64):
+        """Set the input of one of the lags. It is used the next time `next()` is called with no arguments.
+
+        Args:
+            idx: The index of the lag.
+            value: The new input value.
+        """
         var simd_index = idx // Self.simd_width
         var lane_index = idx % Self.simd_width
         self.lags[simd_index].input[lane_index] = value
@@ -248,6 +274,13 @@ struct LagsUD[num_lags: Int](Movable, Copyable):
     var lags : List[LagUD[Self.simd_width]]
 
     def __init__(out self, world: World, lag_up: Float64 = 0.1, lag_down: Float64 = 0.1):
+        """Initialize the LagsUD.
+
+        Args:
+            world: Pointer to the MMMWorld instance.
+            lag_up: The lag time in seconds for rising values.
+            lag_down: The lag time in seconds for falling values.
+        """
         self.lags = [LagUD[Self.simd_width](world, lag_up, lag_down) for _ in range(Self.num_simd)]
 
     def next(mut self, vals: Span[MFloat[1], _]):
@@ -281,11 +314,25 @@ struct LagsUD[num_lags: Int](Movable, Copyable):
             self.lags[i].set_lag_times(lag_up, lag_down)
 
     def __getitem__(self, idx: Int) -> Float64:
+        """Get the current output of one of the lags.
+
+        Args:
+            idx: The index of the lag.
+
+        Returns:
+            The lagged value.
+        """
         var simd_index = idx // Self.simd_width
         var lane_index = idx % Self.simd_width
         return self.lags[simd_index].lagged[lane_index]
 
     def __setitem__(mut self, idx: Int, value: Float64):
+        """Set the input of one of the lags. It is used the next time `next()` is called with no arguments.
+
+        Args:
+            idx: The index of the lag.
+            value: The new input value.
+        """
         var simd_index = idx // Self.simd_width
         var lane_index = idx % Self.simd_width
         self.lags[simd_index].input[lane_index] = value
@@ -751,6 +798,13 @@ struct Amplitude[num_chans: SIMDLength](Movable, Copyable):
     var world: World
 
     def __init__(out self, world: World, attack_time: MFloat[Self.num_chans] = 0.1, release_time: MFloat[Self.num_chans] = 0.1):
+        """Initialize the Amplitude tracker.
+
+        Args:
+            world: Pointer to the MMMWorld instance.
+            attack_time: The time in seconds the tracker takes to follow a rising amplitude.
+            release_time: The time in seconds the tracker takes to follow a falling amplitude.
+        """
         self.world = world
         self.one_pole = OnePole[Self.num_chans](world)
         self.last_val = MFloat[Self.num_chans](0.0)
@@ -1779,6 +1833,11 @@ struct MedianFilter(Movable, Copyable, PolyReset):
     var filled_count: Int
 
     def __init__(out self, size: Int = 5):
+        """Initialize the MedianFilter.
+
+        Args:
+            size: The number of samples in the window. Even sizes are increased by 1, and sizes below 1 become 1.
+        """
         self.size = size
         if self.size < 1:
             self.size = 1
@@ -1790,6 +1849,14 @@ struct MedianFilter(Movable, Copyable, PolyReset):
         self.filled_count = 0
 
     def process_sample(mut self, value: Float64) -> Float64:
+        """Add a sample to the window and compute the median.
+
+        Args:
+            value: The next input sample.
+
+        Returns:
+            The median of the last `size` samples, or of all of the samples so far if there have been fewer.
+        """
         self.buffer[self.index] = value
         self.index = (self.index + 1) % self.size
         if self.filled_count < self.size:

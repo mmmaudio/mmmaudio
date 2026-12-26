@@ -17,6 +17,7 @@ struct Windows(Movable, Copyable):
     comptime mask: Int = 2047 # yep, gotta make sure this is size - 1
 
     def __init__(out self):
+        """Initialize the Windows and compute all of the window tables."""
         self.hann = hann_window(self.size)
         self.hamming = hamming_window(self.size)
         self.blackman = blackman_window(self.size)

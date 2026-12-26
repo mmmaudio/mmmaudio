@@ -103,6 +103,11 @@ struct SoftClipAD[num_chans: SIMDLength = 1, ov_samp: TimesOversampling = TimesO
     var initialized: Bool
 
     def __init__(out self, world: World):
+        """Initialize the SoftClipAD.
+
+        Args:
+            world: Pointer to the MMMWorld instance.
+        """
         self.x1 = MFloat[Self.num_chans](0.0)
         self.x2 = MFloat[Self.num_chans](0.0)
         self.ad2_x1 = MFloat[Self.num_chans](0.0)

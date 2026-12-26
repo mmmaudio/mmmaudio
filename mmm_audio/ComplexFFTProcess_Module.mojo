@@ -57,10 +57,21 @@ trait ComplexFFTProcessable(Movable,Copyable, Deinitable):
     using a struct that implements FFTProcessable.
     """
     def next_frame(mut self, mut complex: List[ComplexSIMD[DType.float64, 1]]) -> None:
+        """Process one FFT frame of a mono signal.
+
+        Args:
+            complex: The complex frequency bins, to be changed in place.
+        """
         return None
     def next_stereo_frame(mut self, mut complex: List[ComplexSIMD[DType.float64, 2]]) -> None:
+        """Process one FFT frame of a stereo signal.
+
+        Args:
+            complex: The complex frequency bins of the left and right channels, to be changed in place.
+        """
         return None
     def get_messages(mut self) -> None:
+        """Retrieve messages from Python. Called at the top of each audio block. Put Messenger updates here."""
         return None
 
 struct ComplexFFTProcess[T: ComplexFFTProcessable, ifft: Bool = True,input_window_shape: WindowType = WindowType.hann, output_window_shape: WindowType = WindowType.hann](Movable,Copyable):
@@ -78,6 +89,11 @@ struct ComplexFFTProcess[T: ComplexFFTProcessable, ifft: Bool = True,input_windo
     var buffered_process: BufferedProcess[ComplexFFTProcessor[Self.T, Self.ifft], output=Self.ifft, input_window_shape=Self.input_window_shape, output_window_shape=Self.output_window_shape]
 
     def get_process(mut self) -> ref[self.buffered_process.process.process] Self.T:
+        """Get the user defined struct, to read its values or change its settings.
+
+        Returns:
+            A reference to the user defined struct.
+        """
         return self.buffered_process.process.process
 
     def __init__(out self, world: World, var process: Self.T, window_size: Int, hop_size: Int):

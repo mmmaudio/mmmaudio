@@ -29,6 +29,7 @@ struct SincInterpolator[ripples: Int = 4, power: Int = 14](Movable, Copyable):
     var max_layer: Int
 
     def __init__(out self):
+        """Initialize the SincInterpolator and compute its sinc table."""
         comptime assert Self.ripples > 0 and (Self.ripples & (Self.ripples - 1)) == 0, "SincInterpolator: ripples must be a power of two"
         self.table_size = 1 << self.power  # Size of the sinc table, e.g., 16384 for power 14 (using bit shift instead of exponentiation)
         self.mask = self.table_size - 1  # Mask for wrapping indices

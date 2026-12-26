@@ -47,6 +47,15 @@ struct C_GraphHandle(Movable):
     var block_fn: GraphBlockDef
 
     def __init__(out self, path: String, world: World) raises:
+        """Load a compiled audio graph and create an instance of it.
+
+        Args:
+            path: The path to the graph's dynamic library.
+            world: Pointer to the MMMWorld instance.
+
+        Raises:
+            Error: If the library can't be loaded, is missing one of its functions, or can't create the graph.
+        """
         self.dy_lib = OwnedDLHandle(path)
         # get the two C functions we need from the library
         var new_fn = _c_function_lookup[GraphNewFn](self.dy_lib, "mmm_graph_new")
@@ -57,6 +66,13 @@ struct C_GraphHandle(Movable):
 
     @always_inline
     def run_block(self, env_addr: Int, in_addr: Int, out_addr: Int):
+        """Process one block of audio with the graph.
+
+        Args:
+            env_addr: Address of the World's Environment.
+            in_addr: Address of the interleaved float32 input buffer.
+            out_addr: Address of the interleaved float64 output buffer.
+        """
         self.block_fn(self.graph_addr, env_addr, in_addr, out_addr)
 
 
@@ -95,6 +111,12 @@ struct GraphBlock:
 
     @always_inline
     def process_single_sample(mut self, i: Int, mut env: Environment):
+        """Prepare the Environment for the next frame, by updating its counters and copying the frame's input samples to `sound_in`.
+
+        Args:
+            i: The index of the current frame in the block.
+            env: The World's Environment.
+        """
         env.block_state = i
         env.sample_count += 1
 
@@ -108,6 +130,12 @@ struct GraphBlock:
 
     @always_inline
     def clear_messages(mut self, i: Int, mut env: Environment):
+        """Clear the block's messages after the first frame, and end the top of the block after the second. Called after the graph has processed the frame.
+
+        Args:
+            i: The index of the current frame in the block.
+            env: The World's Environment.
+        """
         if i == 0:
             env.messenger_manager.empty_msg_dicts()
         elif i == 1:
@@ -115,6 +143,15 @@ struct GraphBlock:
             
     @always_inline
     def write_to_outbuf[N: SIMDLength](mut self, i: Int, samples: MFloat[N]):
+        """Write the graph's output for one frame to the output buffer. If there are more samples than output channels, the extra ones are ignored.
+
+        Parameters:
+            N: The number of channels in the graph's output.
+
+        Args:
+            i: The index of the current frame in the block.
+            samples: The output samples, one for each channel.
+        """
         var out_offset = i * self.num_out_chans
         for j in range(min(self.num_out_chans, N)):
             self.out_buf[unsafe_offset=out_offset + j] = samples[j]
