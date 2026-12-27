@@ -1109,5 +1109,27 @@ def test_amplitude() raises:
     assert_equal(instant.next(0.5), 0.5, "Amplitude: attack of 0")
     assert_equal(instant.next(-0.25), 0.25, "Amplitude: release of 0")
 
+def check_compressor_times[ov_samp: TimesOversampling](w: World) raises:
+    """Compare the gain of a Compressor using its default attack (0.01 s) and release (0.1 s) with what they should give."""
+    var name = "Compressor x" + String(ov_samp.times)
+    var comp = Compressor[1, ov_samp](w)
+    # a level of 0 dB is 20 dB over the threshold, so a ratio of 4 takes off 15 dB
+    for _ in range(960):  # 0.02 s
+        _ = comp.next(1.0)
+    assert_almost_equal(ampdb(comp.sidechain), -15.0, name + ": attack should be over after 0.02 s", atol=0.2)
+    for _ in range(960):
+        _ = comp.next(0.0)
+    assert_true(ampdb(comp.sidechain) < -3.0, name + ": release should not be over after 0.02 s")
+    for _ in range(9600):  # 0.2 s
+        _ = comp.next(0.0)
+    assert_almost_equal(ampdb(comp.sidechain), 0.0, name + ": release should be over after 0.22 s", atol=0.01)
+
+def test_compressor_default_times() raises:
+    """The default attack and release aren't swapped. They only reach the lag in `next` if they change, so `__init__` has to set them correctly."""
+    var w = unsafe_alloc[MMMWorld](1)
+    w.unsafe_write(MMMWorld(48000.0, None, False))
+    check_compressor_times[TimesOversampling.none](w)
+    check_compressor_times[TimesOversampling.x4](w)
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

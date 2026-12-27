@@ -578,7 +578,8 @@ struct Compressor[num_chans: SIMDLength, ov_samp: TimesOversampling = TimesOvers
         # amp and lag run once per oversampled sample
         var oversampled_world = world[].create_subworld(Self.ov_samp)
         self.amp = Amplitude[Self.num_chans](oversampled_world, 0.001, 0.01)
-        self.lag = LagUD[1](oversampled_world, 0.01, 0.1)
+        # lag follows the gain reduction, which goes up in the release and down in the attack. These have to match changed and changed2 below.
+        self.lag = LagUD[1](oversampled_world, 0.1, 0.01)
 
         self.denom = sqrt(Float64(Self.num_chans))
         self.sidechain = 1.0
