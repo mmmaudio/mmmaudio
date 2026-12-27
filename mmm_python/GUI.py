@@ -628,7 +628,7 @@ class SpectrogramView(QWidget):
         self.first = np.ceil(edges[1:]).astype(int)
         self.last = np.floor(edges[:-1]).astype(int)
 
-    def add_spectrum(self):
+    def add_spectrum(self, mags):
         """Scroll the display and add a new spectrum on the right. `mags` has one list of FFT magnitudes per window."""
         mags = np.asarray(mags)
         if mags.shape[1] != self.num_bins:
