@@ -1131,5 +1131,136 @@ def test_compressor_default_times() raises:
     check_compressor_times[TimesOversampling.none](w)
     check_compressor_times[TimesOversampling.x4](w)
 
+struct GateVoice(PolyObject):
+    """A voice for testing Poly's gates. It is active for as long as its gate is open, and keeps the last note it was given."""
+    var gate: Bool
+    var velocity: Int
+
+    def __init__(out self):
+        self.gate = False
+        self.velocity = 0
+
+    def check_active(mut self) -> Bool:
+        return self.gate
+
+    def set_gate(mut self, gate: Bool):
+        self.gate = gate
+
+def open_gates(voices: List[GateVoice]) -> Int:
+    """Count the voices that are still playing."""
+    var count = 0
+    for ref voice in voices:
+        count += Int(voice.gate)
+    return count
+
+def test_poly_repeated_note_on() raises:
+    """A second note on for a key that is already playing closes the first voice, which no note off could reach any more."""
+    var e = unsafe_alloc[Environment](1)
+    e.unsafe_write(Environment())
+    var w = unsafe_alloc[MMMWorld](1)
+    w.unsafe_write(MMMWorld(48000.0, e, False))
+
+    var poly = Poly(w, 2)
+    var voices = [GateVoice() for _ in range(2)]
+    var first = poly.next_gate(voices, 60, True)
+    e[].sample_count += 1000
+    var second = poly.next_gate(voices, 60, True)
+    assert_true(first != second, "Poly: the repeated note gets a new voice")
+    assert_false(voices[first].gate, "Poly: the first voice is closed by the second note on")
+    assert_true(voices[second].gate, "Poly: the second voice is open")
+    e[].sample_count += 1000
+    assert_equal(poly.next_gate(voices, 60, False), second, "Poly: the note off closes the second voice")
+    assert_equal(open_gates(voices), 0, "Poly: no voice is stuck")
+
+    # the same with String keys
+    e[].sample_count += 1000
+    first = poly.next_gate(voices, "60.5", True)
+    e[].sample_count += 1000
+    second = poly.next_gate(voices, "60.5", True)
+    assert_false(voices[first].gate, "Poly: the first voice is closed by the second note on (String key)")
+    assert_true(voices[second].gate, "Poly: the second voice is open (String key)")
+    e[].sample_count += 1000
+    _ = poly.next_gate(voices, "60.5", False)
+    assert_equal(open_gates(voices), 0, "Poly: no voice is stuck (String key)")
+
+    # when there is no free voice for the repeated note, the first one keeps playing until its note off
+    var mono = Poly(w, 1)
+    var mono_voices = [GateVoice() for _ in range(1)]
+    _ = mono.next_gate(mono_voices, 60, True)
+    e[].sample_count += 1000
+    assert_equal(mono.next_gate(mono_voices, 60, True), -1, "Poly: no free voice")
+    assert_true(mono_voices[0].gate, "Poly: the first note keeps playing")
+    _ = mono.next_gate(mono_voices, 60, False)
+    assert_false(mono_voices[0].gate, "Poly: the first note still gets its note off")
+
+struct NotesTester(Movable):
+    """Plays blocks of note ons and note offs with `Poly.next_notes`."""
+    var env: MutPointer[Environment, MutUntrackedOrigin]
+    var poly: Poly
+    var voices: List[GateVoice]
+
+    def __init__(out self, num_voices: Int):
+        self.env = unsafe_alloc[Environment](1)
+        self.env.unsafe_write(Environment())
+        var w = unsafe_alloc[MMMWorld](1)
+        w.unsafe_write(MMMWorld(48000.0, self.env, False))
+        self.poly = Poly(w, num_voices)
+        self.voices = [GateVoice() for _ in range(num_voices)]
+
+    def block(mut self, var note_ons: List[List[Int]], var note_offs: List[List[Int]]) raises:
+        def set_velocity(mut voice: GateVoice, note: List[Int]) capturing -> None:
+            voice.velocity = note[2]
+        self.poly.next_notes[set_velocity](self.voices, note_ons, note_offs)
+        assert_equal(len(note_ons) + len(note_offs), 0, "next_notes: the notes are cleared, so they aren't played twice")
+        self.env[].sample_count += 1000
+
+    def playing(self) -> List[Int]:
+        """The velocity of every open voice, in the order of the voices."""
+        return [voice.velocity for voice in self.voices if voice.gate]
+
+def test_poly_next_notes() raises:
+    """Note ons and note offs from the same block are matched up correctly. Each note has its own velocity, to tell which one is playing."""
+    var none = List[List[Int]]()
+
+    # only note ons or only note offs
+    var t = NotesTester(8)
+    t.block([[1, 60, 10], [1, 64, 11]], none.copy())
+    assert_equal(t.playing(), [10, 11], "next_notes: note ons")
+    t.block(none.copy(), none.copy())
+    assert_equal(t.playing(), [10, 11], "next_notes: nothing sent")
+    t.block(none.copy(), [[1, 60, 0]])
+    assert_equal(t.playing(), [11], "next_notes: one note off")
+    t.block(none.copy(), [[1, 64, 0], [1, 99, 0]])
+    assert_equal(len(t.playing()), 0, "next_notes: note offs, one for a note that isn't playing")
+
+    # a new note starts and stops in one block
+    t.block([[1, 60, 20]], [[1, 60, 0]])
+    assert_equal(len(t.playing()), 0, "next_notes: a note that starts and stops isn't stuck")
+
+    # one note stops and a different one starts
+    t.block([[1, 60, 30]], none.copy())
+    t.block([[1, 62, 31]], [[1, 60, 0]])
+    assert_equal(t.playing(), [31], "next_notes: change of note")
+
+    # the same note stops and starts again, while another starts
+    t.block([[1, 62, 40], [1, 65, 41]], [[1, 62, 0]])
+    var playing = t.playing()
+    sort(playing)
+    assert_equal(playing, [40, 41], "next_notes: the repeated note keeps playing")
+    t.block(none.copy(), [[1, 62, 0], [1, 65, 0]])
+    assert_equal(len(t.playing()), 0, "next_notes: the repeated note isn't stuck")
+
+    # the same note several times in one block: on off on, then off on off
+    t.block([[1, 60, 50], [1, 60, 51]], [[1, 60, 0]])
+    assert_equal(t.playing(), [51], "next_notes: on, off, on")
+    t.block([[1, 60, 52]], [[1, 60, 0], [1, 60, 0]])
+    assert_equal(len(t.playing()), 0, "next_notes: off, on, off")
+
+    # the note off isn't lost when there is no free voice for the note on
+    var mono = NotesTester(1)
+    mono.block([[1, 60, 60]], none.copy())
+    mono.block([[1, 60, 61]], [[1, 60, 0]])
+    assert_equal(len(mono.playing()), 0, "next_notes: the note off is used even if the note on can't be played")
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

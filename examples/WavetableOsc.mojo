@@ -73,18 +73,15 @@ struct WavetableOsc(Movable, Copyable):
             self.loadBuffer()
 
         # midi_note_on and midi_note_off are [channel, note, velocity] lists, sent by MMMAudio.route_raw_midi or by a plugin's MIDI input.
-        # next_gate opens a free voice's gate for a note on and closes the gate of the voice playing that note for a note off.
-        # Note offs are handled after note ons so a note that starts and stops in the same block doesn't get stuck on.
-        if self.messenger.notify_update_all("midi_note_on", self.note_ons):
-            for ref note in self.note_ons:
-                var voice = self.poly.next_gate(self.voices, note[1], True)
-                if voice >= 0:
-                    self.voices[voice].freq = midicps(Float64(note[1]))
-                    self.voices[voice].vol = Float64(note[2]) / 127.0
+        self.messenger.update_all("midi_note_on", self.note_ons)
+        self.messenger.update_all("midi_note_off", self.note_offs)
 
-        if self.messenger.notify_update_all("midi_note_off", self.note_offs):
-            for ref note in self.note_offs:
-                _ = self.poly.next_gate(self.voices, note[1], False)
+        # next_notes opens a free voice's gate for each note on and closes the gate of the voice playing that note for each note off.
+        # The callback sets up each voice that is opened.
+        def on_callback(mut voice: OscVoice, note: List[Int]) capturing -> None:
+            voice.freq = midicps(Float64(note[1]))
+            voice.vol = Float64(note[2]) / 127.0
+        self.poly.next_notes[on_callback](self.voices, self.note_ons, self.note_offs)
 
         var sample = 0.0
         for ref voice in self.voices:
