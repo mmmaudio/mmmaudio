@@ -2,7 +2,7 @@
 
 Run it from the MMMAudio folder:
 
-    pixi run python .claude/skills/mmmaudio/scripts/render_graph.py PACKAGE GRAPH [--seconds 2] [--send ...] [--wav out.wav]
+    pixi run python .skills/mmmaudio/scripts/render_graph.py PACKAGE GRAPH [--seconds 2] [--send ...] [--wav out.wav]
 
 --send TYPE:KEY=VALUE[@SECONDS] sends a message, at the start or after SECONDS. It can be repeated. TYPE is float, int,
 bool or string, or floats, ints, bools or strings with the values separated by commas. For a trig, use trig:KEY[@SECONDS].

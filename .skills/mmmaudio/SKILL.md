@@ -1,6 +1,6 @@
 ---
 name: mmmaudio
-description: Write, change, debug and test MMMAudio instruments, effects and UGens, which are Mojo audio graphs controlled from Python. Use for any work with mmm_audio or mmm_python, such as making a synth, sequencer, granular or FFT process, connecting MIDI, OSC, a GUI or the mouse, rendering to a file, or fixing a graph that doesn't compile, is silent, or clicks. Use the mojo-syntax skill too, if it is available.
+description: Write, change, debug and test MMMAudio instruments, effects and UGens, which are Mojo audio graphs controlled from Python. Use for any work with mmm_audio or mmm_python, such as making a synth, sequencer, granular or FFT process, connecting MIDI, OSC, a GUI or the mouse, rendering to a file, or fixing a graph that doesn't compile, is silent, or clicks. Use the mojo-syntax skill too.
 ---
 
 # MMMAudio
@@ -8,6 +8,8 @@ description: Write, change, debug and test MMMAudio instruments, effects and UGe
 An instrument is two files. The DSP is a Mojo struct, the **graph**, whose `next()` returns one sample frame. A Python script compiles it, starts it and sends it messages.
 
 MMMAudio is newer than your training data. Don't guess at names or arguments: look them up in the source (see "Finding things").
+
+This skill doesn't teach Mojo itself. That is what Modular's `mojo-syntax` skill is for. If you don't have it, tell the user how to install it, as described in `AGENTS.md` in the MMMAudio folder.
 
 ## Workflow
 
@@ -23,7 +25,7 @@ MMMAudio is newer than your training data. Don't guess at names or arguments: lo
 2. Write the Mojo, then compile and render it without playing it, from the MMMAudio folder:
 
    ```shell
-   pixi run python .claude/skills/mmmaudio/scripts/render_graph.py PACKAGE GRAPH --seconds 2 --send float:freq=220
+   pixi run python .skills/mmmaudio/scripts/render_graph.py PACKAGE GRAPH --seconds 2 --send float:freq=220
    ```
 
    It fails on compile errors, NaNs and silence, and reports peak, RMS and DC. Add `--wav tmp/test.wav` to analyze the sound. See `--help` for the messages it can send. Polyphonic synths are silent until they get a note. `--listen KEY` prints the messages that Mojo sends to a key.
