@@ -69,18 +69,15 @@ This is an index, so check the source for the arguments: `grep -n -A40 "^struct 
 
 | Task | Use | File |
 |---|---|---|
-| Level | `LagUD` on `abs(sig)`, or `RMSTracker` for meters. Not `Amplitude` (see below) | `Filters.mojo`, `Utilities.mojo` |
+| Level | `Amplitude` to follow a signal (the times are to 90%, as in SuperCollider), or `RMSTracker` for meters in Python | `Filters.mojo`, `Utilities.mojo` |
 | Onsets | `Onsets` (cheap), `OnsetDetection` (spectral) | `Filters.mojo`, `ML/OnsetDetection_Module.mojo` |
 | Pitch | `YIN` | `ML/Analysis.mojo` |
 | Timbre | `SpectralCentroid`, `SpectralFlux`, `MelBands`, `MFCC`, `Chroma` | `ML/Analysis.mojo` |
 | Send a spectrogram to Python | `Spectrogram` | `FFT_Processes.mojo` |
 | Neural network | `MLP` | `ML/MLP_Module.mojo` |
 
-## Known problems
+## Watch out for
 
-Check whether these are still true before relying on them:
-
-- **`Amplitude` doesn't smooth.** Its output is practically `abs(input)`, because `_time_to_coef` and `OnePole.next` disagree about what the coefficient means. `Compressor` and `Onsets` use it, so test them carefully. For an envelope follower, use `LagUD` on `abs(sig)`.
 - **`FB_Delay` multiplies its input by the feedback**, and not only the repeats. With a feedback of 0 it is silent, and the feedback also sets the level of the first echo. If that isn't what you want, build the loop from a `Delay`.
 
 ## Functions

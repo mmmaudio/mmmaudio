@@ -41,7 +41,7 @@ If the Messenger in Mojo has a namespace, the key is `"namespace.key"`.
 
 The GUI is PySide6. `Handle(label, ControlSpec(min, max, exp), default, callback)` is a slider with a label and a value. An `exp` above 1.0 gives finer control of low values, which suits frequencies. `run_callback_on_init=True` sends the default to Mojo, so that both sides agree.
 
-Also in `mmm_python/GUI.py`: `BipolarSpec`, `Slider2D`, `RMSMeter`, `HistoryPlot`, `SpectrogramView`, `MPlot` and `MWaveform`.
+Also in `mmm_python/GUI.py`: `BipolarSpec`, `Slider2D`, `RMSMeter`, `HistoryPlot`, `SpectrogramView`, `MPlot` and `MWaveform`. A `HistoryPlot` starts out full of its minimum value. If that is misleading, call `add_value` `history.values.maxlen` times first.
 
 End the program when the window closes:
 
