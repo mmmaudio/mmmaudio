@@ -24,6 +24,11 @@
 !testing_mmm_audio/
 !testing_mmm_audio/**
 
+# Only the shared skills, not anyone's own Claude Code settings
+!.claude/
+!.claude/skills/
+!.claude/skills/**
+
 # Un-ignore files
 !LICENSE
 !mkdocs.yml
