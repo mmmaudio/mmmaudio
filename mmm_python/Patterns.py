@@ -9,6 +9,7 @@ Classes:
     Pxrand: Exclusive random pattern that avoids immediate repetition
 """
 
+import warnings
 from random import choice, randint
 from typing import Optional
 
@@ -251,7 +252,10 @@ class PVoiceAllocator:
     
 class PolyPal:
     """
-    A helper class for communication with a MMMAudio synth that uses the PolyM object.
+    A helper class for communication with a MMMAudio synth that uses `Poly.next_mtrig` or `Poly.next_mgate`.
+
+    Deprecated, along with those functions. Send every message with the same key instead, such as
+    `mmm_audio.send_floats("notes", [60.5, 0.8])`, and get them all in the graph with `Messenger.update_all`.
 
     Has send_float, send_floats, send_int, and send_ints methods.
     """
@@ -265,6 +269,8 @@ class PolyPal:
             num_voices: The number of voices in the Poly object, used to cycle through voice numbers when sending messages.
         """
 
+        warnings.warn("PolyPal is deprecated. Send every message with the same key instead, and get them all in the graph with Messenger.update_all.",
+                      DeprecationWarning, stacklevel=2)
         self.name_space = namespace
         self.seq = Pseq(list(range(num_voices)))
         self.mmm_audio = mmm_audio

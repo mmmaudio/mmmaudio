@@ -14,7 +14,7 @@ from mmm_audio.Recorder_Module import Recorder
 trait PolyObject(Movable, Copyable):
     """A voice that can be controlled by [Poly](Polyphony.md#struct-poly). Implement this trait in the struct for a single voice, and give Poly a List of them.
 
-    `check_active` is required. Implement `set_trigger` for voices that are triggered (`next_trig` and `next_mtrig`), or `set_gate` for voices that are opened and closed (`next_gate` and `next_mgate`).
+    `check_active` is required. Implement `set_trigger` for voices that are triggered (`next_trig`), or `set_gate` for voices that are opened and closed (`next_gate` and `next_notes`).
     """
     def check_active(mut self) -> Bool:
         """A required, user defined function to check if the voice is active. This is usually done by checking if the envelope is active or if the Line has reached its end. This function is used internally by Poly to keep track of which voices are active and which are not.
@@ -26,7 +26,7 @@ trait PolyObject(Movable, Copyable):
 
     # set_trigger
     def set_trigger(mut self, trigger: Bool):
-        """Necessary for PolyObjects that use next_trig or next_mtrig. This function is used internally by Poly to set the PolyObject to triggered. That way, the PolyObject can open its own envelope or trigger other parameters in the subsequent `next` call.
+        """Necessary for PolyObjects that use next_trig. This function is used internally by Poly to set the PolyObject to triggered. That way, the PolyObject can open its own envelope or trigger other parameters in the subsequent `next` call.
 
         Usually the function will just be:
 
@@ -42,7 +42,7 @@ trait PolyObject(Movable, Copyable):
     
     
     def set_gate(mut self, gate: Bool):
-        """Necessary for PolyObjects that use next_gate or next_mgate. This function is used internally by Poly to open and close the gate of the PolyObject.
+        """Necessary for PolyObjects that use next_gate or next_notes. This function is used internally by Poly to open and close the gate of the PolyObject.
         
         Usually the function will just be:
 
@@ -170,11 +170,14 @@ struct Poly(Movable, Copyable):
             call_back(poly_objects[voice_index], trig)
         return voice_index
 
+    @deprecated("next_mtrig is deprecated. Get the messages with Messenger.update_all, then call next_trig for each value received.")
     def next_mtrig[
         T: PolyObject,
         call_back: def (mut poly_object: T, mut vals: List[Int]) capturing -> None,
     ](mut self, mut poly_objects: List[T]):
         """Convenience function triggered by Python messages.
+
+        Deprecated: this loses messages if more than `num_voices` arrive in one block. Send every message with the same key instead, get them all with `Messenger.update_all`, and call `next_trig(poly_objects, True)` for each one. Also call `next_trig(poly_objects, False)` once every sample, to reset the voices that were triggered.
 
         This convenience function achieves all functionality of a Poly that is being 
         triggered by messages from Python. It resets the Poly at the beginning of each 
@@ -214,8 +217,11 @@ struct Poly(Movable, Copyable):
                 if free_voice != -1:
                     call_back(poly_objects[free_voice], vals)
     
+    @deprecated("next_mtrig is deprecated. Get the messages with Messenger.update_all, then call next_trig for each value received.")
     def next_mtrig[T: PolyObject, call_back: def (mut poly_object: T, mut vals: List[Float64]) capturing -> None](mut self, mut poly_objects: List[T]):
         """Convenience function triggered by Python messages. The same as the List[Int] version of `next_mtrig`, but for messages sent from Python as a List[Float64] with `send_floats`.
+
+        Deprecated: this loses messages if more than `num_voices` arrive in one block. Send every message with the same key instead, get them all with `Messenger.update_all`, and call `next_trig(poly_objects, True)` for each one. Also call `next_trig(poly_objects, False)` once every sample, to reset the voices that were triggered.
 
         Parameters:
             T: The type of the PolyObjects that are being triggered. Inferred at compile time based on the type of the poly_objects list.
@@ -234,8 +240,11 @@ struct Poly(Movable, Copyable):
                 if free_voice != -1:
                     call_back(poly_objects[free_voice], vals)
 
+    @deprecated("next_mtrig is deprecated. Get the messages with Messenger.update_all, then call next_trig for each value received.")
     def next_mtrig[T: PolyObject, call_back: def (mut poly_object: T, mut val: Int) capturing -> None](mut self, mut poly_objects: List[T]):
         """Convenience function triggered by Python messages. The same as the List[Int] version of `next_mtrig`, but for messages sent from Python as an Int with `send_int`.
+
+        Deprecated: this loses messages if more than `num_voices` arrive in one block. Send every message with the same key instead, get them all with `Messenger.update_all`, and call `next_trig(poly_objects, True)` for each one. Also call `next_trig(poly_objects, False)` once every sample, to reset the voices that were triggered.
 
         Parameters:
             T: The type of the PolyObjects that are being triggered. Inferred at compile time based on the type of the poly_objects list.
@@ -254,8 +263,11 @@ struct Poly(Movable, Copyable):
                 if free_voice != -1:
                     call_back(poly_objects[free_voice], val)
     
+    @deprecated("next_mtrig is deprecated. Get the messages with Messenger.update_all, then call next_trig for each value received.")
     def next_mtrig[T: PolyObject, call_back: def (mut poly_object: T, mut val: Float64) capturing -> None](mut self, mut poly_objects: List[T]):
         """Convenience function triggered by Python messages. The same as the List[Int] version of `next_mtrig`, but for messages sent from Python as a Float64 with `send_float`.
+
+        Deprecated: this loses messages if more than `num_voices` arrive in one block. Send every message with the same key instead, get them all with `Messenger.update_all`, and call `next_trig(poly_objects, True)` for each one. Also call `next_trig(poly_objects, False)` once every sample, to reset the voices that were triggered.
 
         Parameters:
             T: The type of the PolyObjects that are being triggered. Inferred at compile time based on the type of the poly_objects list.
@@ -337,6 +349,63 @@ struct Poly(Movable, Copyable):
             return self._find_voice_and_open_gate(poly_objects, True, key)
         return self._close_gate(poly_objects, key)
 
+    def next_notes[
+        T: PolyObject, //,
+        call_back: def(mut poly_object: T, note: List[Int]) capturing -> None
+    ](
+        mut self,
+        mut poly_objects: List[T],
+        mut note_ons: List[List[Int]],
+        mut note_offs: List[List[Int]]
+    ):
+        """Plays all of the MIDI note ons and note offs received in a block.
+
+        Fill the two lists with `Messenger.update_all`, then call this every sample:
+
+        `self.messenger.update_all("midi_note_on", self.note_ons)`
+
+        `self.messenger.update_all("midi_note_off", self.note_offs)`
+
+        `self.poly.next_notes[call_back](self.voices, self.note_ons, self.note_offs)`
+
+        Note ons and note offs arrive in separate lists, so the order they were sent in is lost. This works it out from which notes are already playing: a note that is playing has to stop before it can start again, and a note that isn't has to start before it can stop. Calling `next_gate` for all of the note ons and then all of the note offs never leaves a note stuck, but a note that is released and played again within a block would not sound the second time, because its gate would open and close before the voice's `next` is called.
+
+        Notes are identified by their note number only, so the same note on two channels is treated as one note.
+
+        Parameters:
+            T: The PolyObject type stored in `poly_objects`, inferred.
+            call_back: A function called with each voice that is opened and the note on that opened it, to set the voice's frequency, volume, etc. It is not called if there was no free voice.
+
+        Args:
+            poly_objects: A list of structs conforming to the PolyObject trait. This function calls the set_gate function of the voices that are opened and closed.
+            note_ons: The note ons, as [channel, note, velocity] lists. Emptied by this function, so that no note is played twice.
+            note_offs: The note offs, as [channel, note, velocity] lists. Emptied by this function.
+        """
+        if len(note_ons) == 0 and len(note_offs) == 0:
+            return
+        self._reset[audio_control = 0](poly_objects)
+
+        for ref note in note_ons:
+            var key = note[1]
+            # the note is already playing, so if it also has a note off, that came first
+            if key in self.int_dict:
+                for i in range(len(note_offs)):
+                    if note_offs[i][1] == key:
+                        _ = self._close_gate(poly_objects, key)
+                        _ = note_offs.pop(i)
+                        break
+            var voice = self._find_voice_and_open_gate(poly_objects, True, key)
+            if voice != -1:
+                call_back(poly_objects[voice], note)
+
+        # the rest are for notes that started before them
+        for ref note in note_offs:
+            _ = self._close_gate(poly_objects, note[1])
+
+        note_ons.clear()
+        note_offs.clear()
+
+    @deprecated("next_mgate is deprecated. Get the messages with Messenger.update_all, then use next_notes for MIDI notes, or call next_gate for each [note, velocity] message.")
     def next_mgate[
         T: PolyObject,
         call_back: def (mut poly_object: T, mut vals: List[Int]) capturing -> None
@@ -345,6 +414,8 @@ struct Poly(Movable, Copyable):
         mut poly_objects: List[T]
     ):
         """This function is designed to be used with polyphonic synths that have gated controls that are controlled by messages from Python. There are two versions of `next_mgate`, one that receives messages as a List[Int] and one that receives messages as a List[Float64]. The type of the message is differentiated by the type of the `vals` parameter in the call_back function. The call_back function is called whenever a new message is received from Python.
+
+        Deprecated: this loses messages if more than `num_voices` arrive in one block, and can change their order. For MIDI notes, use `next_notes`. For other notes, send every `[note, velocity]` message with the same key, get them all with `Messenger.update_all`, and call `next_gate(poly_objects, note, velocity > 0)` for each one. The note can be a String, for microtonal notes.
 
         Parameters:
             T: This value is inferred at compile time based on the type of the poly_objects list. This is the type of the PolyObjects that are being triggered.
@@ -369,6 +440,7 @@ struct Poly(Movable, Copyable):
                         if freed_voice >= 0:
                             call_back(poly_objects[freed_voice], vals)
 
+    @deprecated("next_mgate is deprecated. Get the messages with Messenger.update_all, then use next_notes for MIDI notes, or call next_gate for each [note, velocity] message.")
     def next_mgate[
         T: PolyObject, 
         call_back: def(mut poly_object: T, mut vals: List[Float64]) capturing -> None
@@ -377,6 +449,8 @@ struct Poly(Movable, Copyable):
         mut poly_objects: List[T]
     ):
         """The same as the List[Int] version of `next_mgate`, but for messages sent from Python as a List[Float64], so that notes can have fractional (microtonal) note numbers.
+
+        Deprecated: this loses messages if more than `num_voices` arrive in one block, and can change their order. For MIDI notes, use `next_notes`. For other notes, send every `[note, velocity]` message with the same key, get them all with `Messenger.update_all`, and call `next_gate(poly_objects, note, velocity > 0)` for each one. The note can be a String, for microtonal notes.
 
         The first value in the message is the note and the second is the velocity. A velocity above 0 opens the gate of a free voice, and a velocity of 0 closes the gate of the voice playing that note.
 
@@ -426,13 +500,14 @@ struct Poly(Movable, Copyable):
                 self.active_list[i] = poly_objects[i].check_active()
                 poly_objects[i].set_trigger(False)
         else:
-            if self.world[].top_of_block():
+            # not top_of_block(), which is still True on the second sample of the block
+            var block_state = self.world[].block_state()
+            if block_state == 0:
                 for i in range(len(poly_objects)):
                     self.active_list[i] = poly_objects[i].check_active()
-            else: 
-                if self.world[].block_state() == 1:
-                    for i in range(len(poly_objects)):
-                        poly_objects[i].set_trigger(False)
+            elif block_state == 1:
+                for i in range(len(poly_objects)):
+                    poly_objects[i].set_trigger(False)
 
     @doc_hidden
     def _find_free_voice[T: PolyObject](mut self, mut poly_objects: List[T], trig: Bool) -> Int:
@@ -498,11 +573,15 @@ struct Poly(Movable, Copyable):
 
     @doc_hidden
     def _open_gate[T: PolyObject](mut self, mut poly_objects: List[T], key: Int, active_list_index: Int):
+        # if key is already playing, let go of its voice, because no note off could reach it once int_dict points to the new one
+        _ = self._close_gate(poly_objects, key)
         poly_objects[active_list_index].set_gate(True)
         self.int_dict[key] = active_list_index
 
     @doc_hidden
     def _open_gate[T: PolyObject](mut self, mut poly_objects: List[T], key: String, active_list_index: Int):
+        # if key is already playing, let go of its voice, because no note off could reach it once string_dict points to the new one
+        _ = self._close_gate(poly_objects, key)
         poly_objects[active_list_index].set_gate(True)
         self.string_dict[key] = active_list_index
 
