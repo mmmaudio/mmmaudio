@@ -40,28 +40,27 @@ struct PolySynth(Movable, Copyable):
     var m: Messenger
     var poly: Poly
     var voices: List[PolySynthVoice]
+    var note_ons: List[List[Int]]
+    var note_offs: List[List[Int]]
 
     def __init__(out self, world: World):
         self.world = world
         self.m = Messenger(self.world)
         self.poly = Poly(self.world, Self.num_voices)
         self.voices = [PolySynthVoice(self.world) for _ in range(Self.num_voices)]
+        self.note_ons = List[List[Int]]()
+        self.note_offs = List[List[Int]]()
 
     def next(mut self) -> MFloat[2]:
-        # the "_all" versions get every message in the block, so chords aren't reduced to their last note
-        def note_on(notes: List[List[Int]]) capturing -> None:
-            for ref note in notes:
-                var voice = self.poly.next_gate(self.voices, note[1], True)
-                if voice >= 0:  # -1 if every voice is busy
-                    self.voices[voice].freq = midicps(Float64(note[1]))
-                    self.voices[voice].vol = Float64(note[2]) / 127.0
-        self.m.address_callback_all[note_on]("midi_note_on")
+        # update_all gets every message in the block, so chords aren't reduced to their last note
+        self.m.update_all("midi_note_on", self.note_ons)
+        self.m.update_all("midi_note_off", self.note_offs)
 
-        # after the note ons, so that a note that starts and ends in the same block doesn't hang
-        def note_off(notes: List[List[Int]]) capturing -> None:
-            for ref note in notes:
-                _ = self.poly.next_gate(self.voices, note[1], False)
-        self.m.address_callback_all[note_off]("midi_note_off")
+        # sets up each voice that starts. next_notes opens and closes the gates, and empties both lists
+        def start_voice(mut voice: PolySynthVoice, note: List[Int]) capturing -> None:
+            voice.freq = midicps(Float64(note[1]))
+            voice.vol = Float64(note[2]) / 127.0
+        self.poly.next_notes[start_voice](self.voices, self.note_ons, self.note_offs)
 
         var out = 0.0
         for ref voice in self.voices:

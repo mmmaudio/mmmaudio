@@ -101,7 +101,7 @@ struct MySynth(Movable, Copyable):
 
 - **The types have to match.** `send_int("freq", 440)` doesn't change a `Float64`. It prints `Int message was not retrieved this block: freq`. The same warning means that a key is misspelled.
 - `update` sets the field. `notify_update` also returns whether it changed.
-- Both only keep the last message in a block. For notes use `notify_update_all` or `address_callback_all`, as in `PolySynth.mojo`.
+- Both only keep the last message in a block. To get every message, use `update_all` or `notify_update_all` with a List. If nothing was sent, the List keeps its old contents, so only read it when `notify_update_all` returns True (`Poly.next_notes` empties its lists itself).
 - `Messenger(world, "voice1")` gives its keys a namespace: Python sends to `"voice1.freq"`.
 
 Messages from Mojo to Python, MIDI, OSC, GUIs, the Scheduler and offline rendering are in `references/python.md`.
@@ -110,6 +110,10 @@ Messages from Mojo to Python, MIDI, OSC, GUIs, the Scheduler and offline renderi
 
 `PolySynth.mojo` is the pattern to follow. A voice implements `PolyObject` with `check_active` (usually `self.env.is_active`), and `set_gate` for held notes or `set_trigger` for one-shots. You still have to call `next()` on every voice and add them up.
 
+- For MIDI notes, use `poly.next_notes[callback](voices, note_ons, note_offs)`. Note ons and note offs arrive in separate lists, so their order within a block is lost, and `next_notes` works it out. Handling all the note ons and then all the note offs with `next_gate` instead would lose a note that is released and played again within a block.
+- For other held notes, send `[note, velocity]` with one key for both note ons and note offs, which keeps them in order. Call `poly.next_gate(voices, key, gate)` for each message. The key is an Int or a String, such as `String(60.5)` for microtones.
+- A note on for a key that is already playing releases its old voice and starts a new one. The next note off goes to the new one.
+- `next_mtrig`, `next_mgate` and `PolyPal` (Python) are deprecated. Don't use them. `MMMAudio(...)` doesn't show Mojo's deprecation warnings.
 - For one-shots, call `poly.next_trig(voices, trig)` on every sample, also when `trig` is False, because that is what clears the triggers. See `examples/MidiSequencer.mojo`.
 - There is no voice stealing. If every voice is busy, `Poly` drops the new note, prints a warning and returns -1. Allow for the release time when you choose the number of voices.
 - For grains, use `TGrains`, as in `examples/Grains.mojo`.
