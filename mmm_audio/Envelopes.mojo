@@ -587,7 +587,8 @@ struct Compressor[num_chans: SIMDLength, ov_samp: TimesOversampling = TimesOvers
         self.changed2 = Changed(0.1)
 
         self.lag.set_lag_times(0.01, 0.1)
-        self.amp.set_params(0.001, 0.01)
+        # amp runs at the oversampled rate, but calculates its times for the world's sample rate
+        self.amp.set_params(0.001 * Float64(Self.ov_samp.times), 0.01 * Float64(Self.ov_samp.times))
 
         self.upsampler = Upsampler[Self.num_chans, Self.ov_samp, Self.filter_type](world)
         self.downsampler = Downsampler[Self.num_chans, Self.ov_samp, Self.filter_type](world)
