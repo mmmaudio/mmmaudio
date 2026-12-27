@@ -101,7 +101,7 @@ struct MySynth(Movable, Copyable):
 | `send_ints`, `send_bools`, `send_strings` | `List[Int]`, `List[Bool]`, `List[String]` |
 | `send_trig("k")` | none: use `if self.m.notify_trig("k")` |
 
-- **The types have to match.** `send_int("freq", 440)` doesn't change a `Float64`. It prints `Int message was not retrieved this block: freq`. The same warning means that a key is misspelled.
+- **The types have to match.** `send_int("freq", 440)` doesn't change a `Float64`. It prints `Int message was not retrieved this block: freq`. The same warning means that a key is misspelled. The standard MIDI keys, such as `midi_note_on`, never give this warning, so check that you read them as `List[Int]` (or `List[List[Int]]` with `update_all`).
 - `update` sets the field. `notify_update` also returns whether it changed.
 - Both only keep the last message in a block. To get every message, use `update_all` or `notify_update_all` with a List. If nothing was sent, the List keeps its old contents, so only read it when `notify_update_all` returns True (`Poly.next_notes` empties its lists itself).
 - `Messenger(world, "voice1")` gives its keys a namespace: Python sends to `"voice1.freq"`.
@@ -124,7 +124,7 @@ Messages from Mojo to Python, MIDI, OSC, GUIs, the Scheduler and offline renderi
 
 - `references/ugens.md` lists what there is for each task.
 - Then read the real signature and docstring: `grep -n -A40 "^struct SVF" mmm_audio/Filters.mojo`
-- To see it used: `grep -rl "SVF" examples`. Every example has a `.mojo` and a `.py`, and compiles.
+- To see it used: `grep -rl "SVF" examples`. Most examples are a `.mojo` and a `.py` with the same name. A few `.py` files have no graph of their own: look at their `graph_name`, if they have one.
 - Guides to FFT and buffered processing: `doc_generation/static_docs/guides/`.
 - Exporting to VST, SuperCollider and VCV Rack: `Exporters/README.md`.
 
@@ -137,7 +137,7 @@ Messages from Mojo to Python, MIDI, OSC, GUIs, the Scheduler and offline renderi
 | `SIMD vector length must be a power of two` | `MFloat[3]` and the like. The error points at a generated file, not yours |
 | `implicit declaration ... is not allowed` | a new variable without `var` |
 | `... message was not retrieved this block` | the key or the type doesn't match |
-| Silent | no note was sent, an amplitude is 0, or the level is lost in a wrong `send_` type |
+| Silent | no note was sent, a MIDI key is read with the wrong type (this gives no warning), an amplitude is 0, or the level is lost in a wrong `send_` type |
 | Only the left channel plays | `next()` returns a `Float64`. Return `MFloat[2](sig)` or use `pan2` |
 | Clicks when a control changes | no `Lag` |
 | Constant crackling | too much CPU, or too small a block size: try `MMMAudio(512, ...)` |

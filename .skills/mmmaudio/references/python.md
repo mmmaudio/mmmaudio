@@ -85,6 +85,9 @@ Use `await sched.wait(t)` and not `asyncio.sleep(t)`, which drifts. Never use `t
 ## Rendering to a file
 
 ```python
+from pathlib import Path
+
+Path("tmp").mkdir(exist_ok=True)  # save_to_wav doesn't make folders
 NRT.save_to_wav(mmm_audio, "tmp/out.wav", duration_seconds=10)
 ```
 
