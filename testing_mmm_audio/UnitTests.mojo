@@ -1084,5 +1084,52 @@ def test_next_vwt_channel_edges() raises:
         assert_almost_equal(o_b4.next_vwt(b4, 440.0, osc_frac=1.0)[0], r, atol=1e-12, msg="4-channel Buffer next_vwt at osc_frac 1")
         assert_almost_equal(o_sb4.next_vwt(sb4, 440.0, osc_frac=1.0)[0], rs, atol=1e-12, msg="4-channel SIMDBuffer next_vwt at osc_frac 1")
 
+def test_amplitude() raises:
+    """Amplitude gets within 20 dB (90%) of a new level in its attack and release times."""
+    var w = unsafe_alloc[MMMWorld](1)
+    w.unsafe_write(MMMWorld(48000.0, None, False))
+
+    var amp = Amplitude[2](w, MFloat[2](0.1, 0.01), MFloat[2](0.2, 0.02))
+    var out = MFloat[2](0.0)
+    for i in range(48000):
+        out = amp.next(MFloat[2](-1.0, 1.0))  # the sign doesn't matter
+        if i == 479:
+            assert_almost_equal(out[1], 0.9, "Amplitude: 0.01 s attack", atol=1e-6)
+        elif i == 4799:
+            assert_almost_equal(out[0], 0.9, "Amplitude: 0.1 s attack", atol=1e-6)
+    assert_almost_equal(out, MFloat[2](1.0), "Amplitude: settled", atol=1e-6)
+    for i in range(9600):
+        out = amp.next(MFloat[2](0.0))
+        if i == 959:
+            assert_almost_equal(out[1], 0.1, "Amplitude: 0.02 s release", atol=1e-6)
+    assert_almost_equal(out[0], 0.1, "Amplitude: 0.2 s release", atol=1e-6)
+
+    # times of 0 follow the input immediately
+    var instant = Amplitude[1](w, 0.0, 0.0)
+    assert_equal(instant.next(0.5), 0.5, "Amplitude: attack of 0")
+    assert_equal(instant.next(-0.25), 0.25, "Amplitude: release of 0")
+
+def check_compressor_times[ov_samp: TimesOversampling](w: World) raises:
+    """Compare the gain of a Compressor using its default attack (0.01 s) and release (0.1 s) with what they should give."""
+    var name = "Compressor x" + String(ov_samp.times)
+    var comp = Compressor[1, ov_samp](w)
+    # a level of 0 dB is 20 dB over the threshold, so a ratio of 4 takes off 15 dB
+    for _ in range(960):  # 0.02 s
+        _ = comp.next(1.0)
+    assert_almost_equal(ampdb(comp.sidechain), -15.0, name + ": attack should be over after 0.02 s", atol=0.2)
+    for _ in range(960):
+        _ = comp.next(0.0)
+    assert_true(ampdb(comp.sidechain) < -3.0, name + ": release should not be over after 0.02 s")
+    for _ in range(9600):  # 0.2 s
+        _ = comp.next(0.0)
+    assert_almost_equal(ampdb(comp.sidechain), 0.0, name + ": release should be over after 0.22 s", atol=0.01)
+
+def test_compressor_default_times() raises:
+    """The default attack and release aren't swapped. They only reach the lag in `next` if they change, so `__init__` has to set them correctly."""
+    var w = unsafe_alloc[MMMWorld](1)
+    w.unsafe_write(MMMWorld(48000.0, None, False))
+    check_compressor_times[TimesOversampling.none](w)
+    check_compressor_times[TimesOversampling.x4](w)
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

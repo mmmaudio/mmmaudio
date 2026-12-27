@@ -575,19 +575,16 @@ struct Compressor[num_chans: SIMDLength, ov_samp: TimesOversampling = TimesOvers
         Args:
             world: Pointer to the MMMWorld.
         """
-        self.amp = Amplitude[Self.num_chans](world)
-        
-        self.lag = LagUD[1](world)
-        self.lag.sample_rate = world[].sample_rate * Float64(Self.ov_samp.times)
+        # amp and lag run once per oversampled sample
+        var oversampled_world = world[].create_subworld(Self.ov_samp)
+        self.amp = Amplitude[Self.num_chans](oversampled_world, 0.001, 0.01)
+        self.lag = LagUD[1](oversampled_world, 0.1, 0.01)
 
         self.denom = sqrt(Float64(Self.num_chans))
         self.sidechain = 1.0
 
         self.changed = Changed(0.01)
         self.changed2 = Changed(0.1)
-
-        self.lag.set_lag_times(0.01, 0.1)
-        self.amp.set_params(0.001, 0.01)
 
         self.upsampler = Upsampler[Self.num_chans, Self.ov_samp, Self.filter_type](world)
         self.downsampler = Downsampler[Self.num_chans, Self.ov_samp, Self.filter_type](world)
@@ -649,7 +646,7 @@ struct Compressor[num_chans: SIMDLength, ov_samp: TimesOversampling = TimesOvers
         var c1 = self.changed.next(attack)
         var c2 = self.changed2.next(release)
         if c1 or c2:
-            self.lag.set_lag_times(release, attack) # backwards because gain reduction is 1 when there is no gain reduction so the attack goes down and the release goes up
+            self.lag.set_lag_times(release, attack)
 
         var amp = self.amp.next(input).reduce_add() / self.denom
         var amp_db = ampdb(max(amp, dbamp(MFloat[1](-100.0)))) 

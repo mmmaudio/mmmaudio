@@ -779,10 +779,10 @@ struct OnePole[num_chans: SIMDLength = 1](Movable, Copyable, PolyReset):
 
 @doc_hidden
 def _time_to_coef[num_chans: SIMDLength](time_s: MFloat[num_chans], sample_rate: MFloat[num_chans]) -> MFloat[num_chans]:
+    # The weight of the previous output, as OnePole.next expects. The output gets within 20 dB (90%) of a new
+    # level in time_s, as in SuperCollider's Amplitude. A time of 0 follows the input immediately.
     var mask0 = time_s.le(0.0)
-    var val = 1.0 / (time_s * sample_rate)
-    var mask = val.lt(1.0)
-    return mask0.select(1.0, mask.select(val, 1.0))
+    return mask0.select(0.0, exp(-2.302585092994046 / (time_s * sample_rate)))  # log(0.1)
 
 struct Amplitude[num_chans: SIMDLength](Movable, Copyable):
     """An amplitude tracker that smooths the absolute value of an input signal over time based on specified attack and release times.
@@ -802,8 +802,8 @@ struct Amplitude[num_chans: SIMDLength](Movable, Copyable):
 
         Args:
             world: Pointer to the MMMWorld instance.
-            attack_time: The time in seconds the tracker takes to follow a rising amplitude.
-            release_time: The time in seconds the tracker takes to follow a falling amplitude.
+            attack_time: The time in seconds the tracker takes to get within 20 dB (90%) of a rising amplitude. 0 follows it immediately.
+            release_time: The time in seconds the tracker takes to get within 20 dB (90%) of a falling amplitude. 0 follows it immediately.
         """
         self.world = world
         self.one_pole = OnePole[Self.num_chans](world)
@@ -816,8 +816,8 @@ struct Amplitude[num_chans: SIMDLength](Movable, Copyable):
         """Adjust the attack and release time of the Amplitude tracker.
 
         Args:
-            attack_time: Attack time of the Amplitude function.
-            release_time: Release time of the Amplitude function.
+            attack_time: Attack time in seconds, as described in `__init__`.
+            release_time: Release time in seconds, as described in `__init__`.
         """
         
         self.coef_att = _time_to_coef(attack_time, self.world[].sample_rate)
