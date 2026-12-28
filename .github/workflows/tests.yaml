@@ -12,18 +12,14 @@ permissions:
 
 jobs:
   unit-tests:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: brew installs
-        run: |
-          brew install portaudio
-          brew install pixi
-
-      - name: run 'pixi install'
-        run: |
-          pixi install
+      # installs pixi, then runs 'pixi install'
+      - uses: prefix-dev/setup-pixi@v0.11.4
+        with:
+          cache: false  # the Linux environment includes CUDA, which is too big to cache
 
       - name: Download onset validation audio
         run: |
