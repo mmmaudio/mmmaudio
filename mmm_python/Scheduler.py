@@ -184,7 +184,9 @@ class NRT():
         current_event_index = 0
 
         with wave.open(filename, "wb") as wav_file:
-            wav_file.setparams((mmm_audio.num_output_channels, 4, sample_rate, 0, "NONE", "not compressed"))
+            # the device may have fewer channels than were asked for. Asking for 0 samples doesn't advance the graph
+            num_channels = mmm_audio.get_samples(0).shape[1]
+            wav_file.setparams((num_channels, 4, sample_rate, 0, "NONE", "not compressed"))
             for i in range(num_loops):
                 current_time = i * (blocksize / sample_rate)
                 while current_event_index < len(events) and events[current_event_index]["time"] <= current_time:
