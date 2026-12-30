@@ -124,6 +124,10 @@ def plot_onset_markers(ax, onset_values, color, linestyle, label):
 
 
 def main():
+    # these folders aren't in git, so they don't exist in a new clone
+    os.makedirs("testing_mmm_audio/validation/mojo_results", exist_ok=True)
+    os.makedirs("testing_mmm_audio/validation/validation_results", exist_ok=True)
+
     audio_path = AUDIO_PATH
 
     if not os.path.exists(audio_path):
