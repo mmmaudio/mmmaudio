@@ -1262,5 +1262,25 @@ def test_poly_next_notes() raises:
     mono.block([[1, 60, 61]], [[1, 60, 0]])
     assert_equal(len(mono.playing()), 0, "next_notes: the note off is used even if the note on can't be played")
 
+def test_monotonic_interp() raises:
+    # it goes through p1 and p2, never leaves the range between them, and never turns around
+    for _ in range(2000):
+        var p = [rrand(MFloat[2](-1.0), MFloat[2](1.0)) for _ in range(5)]
+        assert_almost_equal(monotonic_interp(p[0], p[1], p[2], p[3], MFloat[2](0.0)), p[1], "monotonic_interp: starts at p1")
+        assert_almost_equal(monotonic_interp(p[0], p[1], p[2], p[3], MFloat[2](1.0)), p[2], "monotonic_interp: ends at p2")
+        var last = p[1]
+        for i in range(1, 21):
+            var y = monotonic_interp(p[0], p[1], p[2], p[3], MFloat[2](Float64(i) / 20.0))
+            assert_true(all(((y - last) * (p[2] - p[1])).ge(-1e-12)), "monotonic_interp: doesn't turn around")
+            last = y
+        # the slope is the same on both sides of p2
+        comptime h = 1e-6
+        var before = (p[2] - monotonic_interp(p[0], p[1], p[2], p[3], MFloat[2](1.0 - h))) / h
+        var after = (monotonic_interp(p[1], p[2], p[3], p[4], MFloat[2](h)) - p[2]) / h
+        assert_true(all(abs(before - after).lt(1e-3)), "monotonic_interp: smooth at the points")
+    # points on a straight line stay on it, and equal points stay flat
+    assert_almost_equal(monotonic_interp(MFloat[1](0.0), 1.0, 2.0, 3.0, 0.3), 1.3, "monotonic_interp: straight line")
+    assert_equal(monotonic_interp(MFloat[1](-1.0), 0.5, 0.5, 1.0, 0.3), 0.5, "monotonic_interp: equal points")
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

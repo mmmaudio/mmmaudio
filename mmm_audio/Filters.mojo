@@ -1050,11 +1050,11 @@ struct VAMoogLadder[num_chans: SIMDLength = 1, ov_samp: TimesOversampling = Time
     Implementation based on the Virtual Analog design by Vadim Zavalishin in 
     "The Art of VA Filter Design"
 
-    This implementation supports 4-pole lowpass filtering with optional [oversampler](Downsampler.md).
+    This implementation supports 4-pole lowpass filtering with optional [oversampler](Oversampling.md).
 
     Parameters:
         num_chans: Number of channels to process in parallel.
-        ov_samp: An [oversampler](MMMWorld.md#struct-timesoversampler) struct to indicate times oversampler.
+        ov_samp: A [TimesOversampling](MMMWorld.md#struct-timesoversampling) struct to indicate times oversampling.
     """
     var nyquist: Float64
     var step_val: Float64

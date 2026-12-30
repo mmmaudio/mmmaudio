@@ -250,8 +250,8 @@ struct Env(Movable, Copyable):
 
         Parameters:
             num_chans: Number of SIMD channels in the output buffer.
-            win_type: A WindowType to apply to the envelope. See [WindowType](MMMMAudio.md#struct-windowtype) struct for available window types.
-            interp: Interpolation mode used when reading the window. See [Interp](MMMMAudio.md#struct-interp) struct for available interpolation types.
+            win_type: A WindowType to apply to the envelope. See [WindowType](MMMWorld.md#struct-windowtype) struct for available window types.
+            interp: Interpolation mode used when reading the window. See [Interp](MMMWorld.md#struct-interp) struct for available interpolation types.
 
         Args:
             world: Pointer to the MMMWorld.
@@ -295,7 +295,7 @@ def buf_read[num_chans: SIMDLength, interp: Interp = Interp.linear, bWrap: Bool 
 
     Parameters:
         num_chans: Number of SIMD channels stored in the buffer.
-        interp: Interpolation mode used for buffer lookup. See [Interp](MMMMAudio.md#struct-interp) struct for available interpolation types.
+        interp: Interpolation mode used for buffer lookup. See [Interp](MMMWorld.md#struct-interp) struct for available interpolation types.
         bWrap: Whether the read should wrap around the buffer edges.
 
     Args:
