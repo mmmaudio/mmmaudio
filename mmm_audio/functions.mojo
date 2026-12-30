@@ -554,6 +554,34 @@ def cubic_interp[
     return p1 + (((p3 - p0 - 3*p2 + 3*p1)*t + 3*(p2 + p0 - 2*p1))*t - (p3 + 2*p0 - 6*p2 + 3*p1))*t / 6.0
 
 @always_inline
+def monotonic_interp(p0: MFloat[_], p1: type_of(p0), p2: type_of(p0), p3: type_of(p0), t: type_of(p0)) -> type_of(p0):
+    """
+    Performs monotonic cubic interpolation, which never overshoots beyond the given points.
+
+    The result always stays between p1 and p2, and the slope is continuous from one pair of points to the next. This suits control signals that have to stay in range, like LFNoise. `cubic_interp` can go past the points.
+
+    For how it works, see [Smooth Monotonic Interpolation](https://signalsmith-audio.co.uk/writing/2021/monotonic-smooth-interpolation/) by Signalsmith Audio.
+
+    Args:
+        p0: Point to the left of p1.
+        p1: Point to the left of the float t.
+        p2: Point to the right of the float t.
+        p3: Point to the right of p2.
+        t: Interpolation parameter (fractional part between p1 and p2).
+
+    Returns:
+        Interpolated sample.
+    """
+    var d0 = p1 - p0
+    var d1 = p2 - p1
+    var d2 = p3 - p2
+    # The slopes at p1 and p2 are 0 at a peak or a dip. Otherwise they are the average of the slopes on
+    # each side, limited to 3 times the smaller one, which is the most that can't overshoot.
+    var m1 = (d0 * d1).gt(0.0).select(sign(d1) * min(abs(d0 + d1) * 0.5, 3.0 * min(abs(d0), abs(d1))), 0.0)
+    var m2 = (d1 * d2).gt(0.0).select(sign(d1) * min(abs(d1 + d2) * 0.5, 3.0 * min(abs(d1), abs(d2))), 0.0)
+    return p1 + t * (m1 + t * (3.0 * d1 - 2.0 * m1 - m2 + t * (m1 + m2 - 2.0 * d1)))
+
+@always_inline
 def lagrange4[
     dtype: DType, //
 ](sample0: SIMD[dtype, _], sample1: type_of(sample0), sample2: type_of(sample0), sample3: type_of(sample0), sample4: type_of(sample0), frac: type_of(sample0)) -> type_of(sample0):
@@ -847,7 +875,7 @@ def subtract_outer(a: Span[Float64, ...], b: Span[Float64, ...]) -> List[List[Fl
         b: Second input list (will be columns).
     
     Returns:
-        A 2D list where result[i][j] = a[i] - b[j].
+        A 2D list where `result[i][j] = a[i] - b[j]`.
     """
     var result = List[List[Float64]](length=len(a), fill=List[Float64]())
     for i in range(len(a)):

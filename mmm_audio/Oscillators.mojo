@@ -164,7 +164,7 @@ struct Impulse[num_chans: SIMDLength = 1](Movable, Copyable):
 struct Osc[num_chans: SIMDLength = 1, interp: Interp = Interp.linear, ov_samp: TimesOversampling = TimesOversampling.none](Movable, Copyable):
     """Wavetable Oscillator Core.
 
-    A wavetable oscillator capable of all standard waveforms and also able to load custom wavetables. Capable of linear, cubic, quadratic, lagrange, or sinc interpolation. Also capable of using an internal [Downsampler](Downsampler.md).
+    A wavetable oscillator capable of all standard waveforms and also able to load custom wavetables. Capable of linear, cubic, quadratic, lagrange, or sinc interpolation. Also capable of using internal [Oversampling](Oversampling.md).
     
     - Pure tones can be generated without oversampling or sinc interpolation.
     - When doing extreme modulation, best practice is to use sinc interpolation and an TimesOversampling.x2.
@@ -766,6 +766,8 @@ struct TTrig(Movable, Copyable):
 struct LFNoise[num_chans: SIMDLength = 1, interp: Interp = Interp.cubic](Movable, Copyable):
     """Low-frequency interpolating noise generator generating numbers between -1.0 and 1.0. With stepped (none), linear, or cubic interpolation.
 
+    Cubic interpolation, the default, is monotonic (see [monotonic_interp](functions.md#fn-monotonic_interp)), so it doesn't overshoot between points.
+
     Parameters:
         num_chans: Number of channels.
         interp: Interpolation method. Options are Interp.none (stepped), Interp.linear, Interp.cubic.
@@ -791,7 +793,7 @@ struct LFNoise[num_chans: SIMDLength = 1, interp: Interp = Interp.cubic](Movable
         self.history = [MFloat[Self.num_chans](0.0) for _ in range(5)]
         for i in range(Self.num_chans):
             for j in range(len(self.history)):
-                self.history[j][i] = rrand(0.1, 1.0)
+                self.history[j][i] = rrand(-1.0, 1.0)
         # Initialize history with random values
 
     @always_inline
@@ -812,10 +814,10 @@ struct LFNoise[num_chans: SIMDLength = 1, interp: Interp = Interp.cubic](Movable
                 # advance the history index
                 self.history_index[i] = (self.history_index[i] + 1) % len(self.history)
 
-            # so don't change that one, cubic interp needs to know that, so we'll change 
-            # history_index - 2 (but, again, computed differently to avoid negative indices) so
-            # the next time we wrap around to that part of the history list it will be a new random value
-            self.history[(self.history_index[i] + (len(self.history) - 2)) % len(self.history)][i] = rrand(-1.0, 1.0)
+                # so don't change that one, cubic interp needs to know that, so we'll change 
+                # history_index - 2 (but, again, computed differently to avoid negative indices) so
+                # the next time we wrap around to that part of the history list it will be a new random value
+                self.history[(self.history_index[i] + (len(self.history) - 2)) % len(self.history)][i] = rrand(-1.0, 1.0)
 
         comptime if Self.interp == Interp.none:
             var p0 = MFloat[self.num_chans](0.0)
@@ -840,8 +842,8 @@ struct LFNoise[num_chans: SIMDLength = 1, interp: Interp = Interp.cubic](Movable
                 p1[i] = self.history[self.history_index[i]][i]
                 p2[i] = self.history[(self.history_index[i] + 1) % len(self.history)][i]
                 p3[i] = self.history[(self.history_index[i] + 2) % len(self.history)][i]
-            # Cubic interpolation
-            return cubic_interp(p0, p1, p2, p3, self.impulse.phase)
+            # Cubic interpolation that stays between -1.0 and 1.0
+            return monotonic_interp(p0, p1, p2, p3, self.impulse.phase)
 
 struct Sweep[num_chans: SIMDLength = 1](Movable, Copyable):
     """A phase accumulator.
