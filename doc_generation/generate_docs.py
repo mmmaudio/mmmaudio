@@ -41,7 +41,8 @@ TEMPLATES_DIR = REPO_ROOT / 'doc_generation' / 'templates'
 _env: Environment | None = None
 
 def process_python_sources(output_dir: Path):
-    py_out = output_dir / 'api'
+    # in their own folder, because some Mojo and Python files have the same name
+    py_out = output_dir / 'api' / 'python'
     py_out.mkdir(parents=True, exist_ok=True)
     for rel_dir in HARDCODED_SOURCE_DIRS:
         src_dir = REPO_ROOT / rel_dir
