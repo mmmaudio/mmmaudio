@@ -6,7 +6,7 @@ from mmm_audio import *
 from std.memory.alloc import unsafe_alloc
 
 def default_audio_path() -> String:
-    return "/Users/ted/dev/flucoma-core/Resources/AudioFiles/Nicol-LoopE-M.wav"
+    return "resources/beat.wav"
 
 def resolve_audio_path() raises -> String:
     var args = argv()

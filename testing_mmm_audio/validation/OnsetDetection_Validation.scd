@@ -12,6 +12,7 @@ var dir = thisProcess.nowExecutingPath.dirname;
 		FluidBufOnsetSlice.processBlocking(
 			server: s,
 			source: b,
+			numChans: 1, // only the left channel, like the Mojo version
 			indices: f,
 			metric: metric_int,
 			windowSize:1024,
@@ -45,13 +46,14 @@ s.waitForBoot{
 	~slice_points = Array.newClear(10);
 	~thresholds = Array.newClear(10);
 
-	b = Buffer.read(s,FluidFilesPath("Nicol-LoopE-M.wav"));
+	b = Buffer.read(s,dir.dirname.dirname+/+"resources/beat.wav");
 	f = Buffer(s);
 
 	~thresholds[9] = 0.5;
 	FluidBufOnsetSlice.processBlocking(
 		server: s,
 		source: b,
+		numChans: 1,
 		indices: f,
 		metric: 9,
 		windowSize:1024,
@@ -70,7 +72,8 @@ s.waitForBoot{
 	9.do{
 		arg metric_int;
 		var thresh, n_slices, iterations, slice_points;
-		# thresh, n_slices, iterations, slice_points = ~optimize_thresh.(metric_int,~ground_truth);
+		var high = if(metric_int == 4){ 10000000 }{ 3200 }; // metric 4 has much larger values than the others
+		# thresh, n_slices, iterations, slice_points = ~optimize_thresh.(metric_int,~ground_truth,high:high);
 		"metric_int: % --- thresh: % --- n slices: % --- iterations: %".format(metric_int,thresh,n_slices,iterations).postln;
 		~thresholds[metric_int] = thresh;
 		~slice_points[metric_int] = slice_points

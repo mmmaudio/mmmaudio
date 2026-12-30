@@ -57,18 +57,98 @@
       "stats": [
         {
           "label": "MMMAudio vs FluCoMa Onset Detection Buffered",
-          "line": "MMMAudio vs FluCoMa Onset Detection Buffered: Mean Dev = 145.36 samples, Std Dev = 1314.67 samples",
+          "line": "MMMAudio vs FluCoMa Onset Detection Buffered: Mean Dev = 43.27 samples, Std Dev = 523.74 samples",
           "values": [
-            145.36,
-            1314.67
+            43.27,
+            523.74
           ]
         },
         {
           "label": "MMMAudio vs FluCoMa Onset Detection Real-Time",
-          "line": "MMMAudio vs FluCoMa Onset Detection Real-Time: Mean Dev = 648.68 samples, Std Dev = 1312.22 samples",
+          "line": "MMMAudio vs FluCoMa Onset Detection Real-Time: Mean Dev = 546.61 samples, Std Dev = 477.20 samples",
           "values": [
-            648.68,
-            1312.22
+            546.61,
+            477.2
+          ]
+        },
+        {
+          "label": "MMMAudio vs FluCoMa Onset Feature Metric 0",
+          "line": "MMMAudio vs FluCoMa Onset Feature Metric 0: Correlation = 1.0000",
+          "values": [
+            0.0,
+            1.0
+          ]
+        },
+        {
+          "label": "MMMAudio vs FluCoMa Onset Feature Metric 1",
+          "line": "MMMAudio vs FluCoMa Onset Feature Metric 1: Correlation = 1.0000",
+          "values": [
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "label": "MMMAudio vs FluCoMa Onset Feature Metric 2",
+          "line": "MMMAudio vs FluCoMa Onset Feature Metric 2: Correlation = 1.0000",
+          "values": [
+            2.0,
+            1.0
+          ]
+        },
+        {
+          "label": "MMMAudio vs FluCoMa Onset Feature Metric 3",
+          "line": "MMMAudio vs FluCoMa Onset Feature Metric 3: Correlation = 1.0000",
+          "values": [
+            3.0,
+            1.0
+          ]
+        },
+        {
+          "label": "MMMAudio vs FluCoMa Onset Feature Metric 4",
+          "line": "MMMAudio vs FluCoMa Onset Feature Metric 4: Correlation = 1.0000",
+          "values": [
+            4.0,
+            1.0
+          ]
+        },
+        {
+          "label": "MMMAudio vs FluCoMa Onset Feature Metric 5",
+          "line": "MMMAudio vs FluCoMa Onset Feature Metric 5: Correlation = 1.0000",
+          "values": [
+            5.0,
+            1.0
+          ]
+        },
+        {
+          "label": "MMMAudio vs FluCoMa Onset Feature Metric 6",
+          "line": "MMMAudio vs FluCoMa Onset Feature Metric 6: Correlation = 0.9999",
+          "values": [
+            6.0,
+            0.9999
+          ]
+        },
+        {
+          "label": "MMMAudio vs FluCoMa Onset Feature Metric 7",
+          "line": "MMMAudio vs FluCoMa Onset Feature Metric 7: Correlation = 0.9999",
+          "values": [
+            7.0,
+            0.9999
+          ]
+        },
+        {
+          "label": "MMMAudio vs FluCoMa Onset Feature Metric 8",
+          "line": "MMMAudio vs FluCoMa Onset Feature Metric 8: Correlation = 1.0000",
+          "values": [
+            8.0,
+            1.0
+          ]
+        },
+        {
+          "label": "MMMAudio vs FluCoMa Onset Feature Metric 9",
+          "line": "MMMAudio vs FluCoMa Onset Feature Metric 9: Correlation = 1.0000",
+          "values": [
+            9.0,
+            1.0
           ]
         }
       ]
