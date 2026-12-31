@@ -16,10 +16,6 @@ AUDIO_PATH = "resources/beat.wav"
 # FluidBufOnsetFeature's output is 1 frame later than OnsetDetectionFeature.buf_analysis,
 # so MMMAudio frame n has to be compared with FluCoMa frame n + 1.
 #
-# Both pad the start of the file by half a window. MMMAudio's frame n is centered on sample
-# n * hop_size. FluCoMa's frame n ends at sample n * hop_size, so its frame 0 is only padding
-# and the same audio is analyzed 1 frame later.
-#
 # 1 frame is only right for a window size of 1024 and a hop size of 512, which is what this
 # validation uses. With a different overlap, check the offset again.
 FLUCOMA_ODF_FRAME_OFFSET = 1
