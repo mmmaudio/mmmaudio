@@ -44,7 +44,7 @@ rebuild_executable = "python ./Exporters/PyExporter/build_pyinstall.py True"
 export_graph = "python ./Exporters/export_helper.py"
 
 [dependencies]
-mojo = ">=1.0.0,<2"
+mojo = "=1.1"
 setuptools = "<82"
 numpy = ">=2.3.5,<3"
 scipy = ">=1.17.0,<2"
