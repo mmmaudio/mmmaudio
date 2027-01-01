@@ -24,7 +24,12 @@
 !testing_mmm_audio/
 !testing_mmm_audio/**
 
+# Skills for coding agents (see AGENTS.md)
+!.skills/
+!.skills/**
+
 # Un-ignore files
+!AGENTS.md
 !LICENSE
 !mkdocs.yml
 !README.md
