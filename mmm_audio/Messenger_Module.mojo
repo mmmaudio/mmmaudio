@@ -76,6 +76,17 @@ struct Messenger(Copyable, Movable):
 
     @staticmethod
     def new[W: WorldIsMessagable](world: Pointer[mut=True, W, MutUntrackedOrigin], namespace: Optional[String] = None) -> MessengerInstance:
+        """
+        Creates a new instance of Messenger and returns a MessengerInstance (a pointer to the created instance).
+
+        Parameters:
+            W: A trait that defines a World that is Messageable. MMMAudio's World conforms to this trait.
+
+        Args:
+            world: The `World` that the struct will check for new messages (any world that implements `WorldIsMessagable`, which in MMMAudio is `World`).
+            namespace: A `String` (or by defaut `None`) to declare as the 'namespace' for this Messenger. If a 'namespace' is provided, any messages sent from Python need to be prepended with this name. For example, if a Float64 updates with the name 'freq' and this Messenger has the namespace 'synth1', then to update the freq value from Python, the user must send 'synth1.freq'.
+
+        """
         from std.memory.alloc import unsafe_alloc
         var ptr = unsafe_alloc[Messenger](1)
         ptr.unsafe_write(Messenger(world, namespace))
