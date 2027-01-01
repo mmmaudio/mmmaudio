@@ -86,6 +86,8 @@ struct Messenger(Copyable, Movable):
             world: The `World` that the struct will check for new messages (any world that implements `WorldIsMessagable`, which in MMMAudio is `World`).
             namespace: A `String` (or by defaut `None`) to declare as the 'namespace' for this Messenger. If a 'namespace' is provided, any messages sent from Python need to be prepended with this name. For example, if a Float64 updates with the name 'freq' and this Messenger has the namespace 'synth1', then to update the freq value from Python, the user must send 'synth1.freq'.
 
+        Returns:
+            A MessengerInstance.
         """
         from std.memory.alloc import unsafe_alloc
         var ptr = unsafe_alloc[Messenger](1)
