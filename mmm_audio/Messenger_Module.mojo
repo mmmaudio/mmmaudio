@@ -36,6 +36,7 @@ trait WorldIsMessagable:
         """
         ...
 
+comptime MessengerInstance = Pointer[Messenger, MutUntrackedOrigin]
 
 struct Messenger(Copyable, Movable):
     """Communication between Python and Mojo.
@@ -73,6 +74,25 @@ struct Messenger(Copyable, Movable):
         self.namespace = namespace
         self.key_dict = Dict[String, String]()
 
+    @staticmethod
+    def new[W: WorldIsMessagable](world: Pointer[mut=True, W, MutUntrackedOrigin], namespace: Optional[String] = None) -> MessengerInstance:
+        """
+        Creates a new instance of Messenger and returns a MessengerInstance (a pointer to the created instance).
+
+        Parameters:
+            W: A trait that defines a World that is Messageable. MMMAudio's World conforms to this trait.
+
+        Args:
+            world: The `World` that the struct will check for new messages (any world that implements `WorldIsMessagable`, which in MMMAudio is `World`).
+            namespace: A `String` (or by defaut `None`) to declare as the 'namespace' for this Messenger. If a 'namespace' is provided, any messages sent from Python need to be prepended with this name. For example, if a Float64 updates with the name 'freq' and this Messenger has the namespace 'synth1', then to update the freq value from Python, the user must send 'synth1.freq'.
+
+        Returns:
+            A MessengerInstance.
+        """
+        from std.memory.alloc import unsafe_alloc
+        var ptr = unsafe_alloc[Messenger](1)
+        ptr.unsafe_write(Messenger(world, namespace))
+        return ptr
 
     @doc_hidden
     def get_name_with_namespace(mut self, name: String) raises -> Pointer[mut=False, String, origin_of(self.key_dict[name])]:
@@ -147,7 +167,7 @@ struct Messenger(Copyable, Movable):
                 print("Error occurred while updating trig message. Error: ", error)
         return False
 
-
+    @deprecated("The 'capturing' keyword is removed in Mojo 1.3. Use explicit closures and passing a callback as an argument instead.")
     def notify_address_callback[T: Copyable & Deinitable, //, call_back: def(T) capturing -> None](mut self, name: String) -> Bool:
         """
         Get notified if a message is received and execute a provided callback function with its value.
@@ -177,7 +197,39 @@ struct Messenger(Copyable, Movable):
             except error:
                 print("Error occurred while handling callback message. Error: ", error)
         return False
+    
+    def notify_address_callback[T: Copyable & Deinitable, //, F: def(T) -> None](mut self, name: String, call_back: F) -> Bool:
+        """
+        Get notified if a message is received and execute a provided callback function with its value.
 
+        The message type comes from the callback's argument type, which can be `Float64`, `Int`,
+        `Bool`, `String`, `List[Float64]`, `List[Int]`, `List[Bool]` or `List[String]`. For example,
+        a callback taking a `List[Float64]` responds to `send_floats` from Python, and one taking
+        an `Int` responds to `send_int`.
+
+        Parameters:
+            T: The callback's argument type, inferred from `call_back`.
+            F: The function type infered from call_back.
+
+        Args:
+            name: A `String` to identify the message sent from Python.
+            call_back: A callback function that takes the message value as its argument.
+
+        Returns:
+            A `Bool` indicating whether a message was sent from Python under the specified name.
+        """
+        if self._top_of_block[]:
+            try:
+                ref manager = self._messenger_manager[]
+                var opt = manager._get_message[T](self.get_name_with_namespace(name)[])
+                if opt:
+                    call_back(opt.value())
+                    return True
+            except error:
+                print("Error occurred while handling callback message. Error: ", error)
+        return False
+
+    @deprecated("The 'capturing' keyword is removed in Mojo 1.3. Use explicit closures and passing a callback as an argument instead.")
     def address_callback[T: Copyable & Deinitable, //, call_back: def(T) capturing -> None](mut self, name: String):
         """
         Executes a given callback function with a value sent from Python.
@@ -195,6 +247,25 @@ struct Messenger(Copyable, Movable):
             name: A `String` to identify the message sent from Python.
         """
         _ = self.notify_address_callback[call_back](name)
+    
+    def address_callback[T: Copyable & Deinitable, //, F: def(T) -> None](mut self, name: String, call_back: F):
+        """
+        Executes a given callback function with a value sent from Python.
+
+        The message type comes from the callback's argument type, which can be `Float64`, `Int`,
+        `Bool`, `String`, `List[Float64]`, `List[Int]`, `List[Bool]` or `List[String]`. For example,
+        a callback taking a `List[Float64]` responds to `send_floats` from Python, and one taking
+        an `Int` responds to `send_int`.
+
+        Parameters:
+            T: The callback's argument type, inferred from `call_back`.
+            F: The function type infered from call_back.
+
+        Args:
+            name: A `String` to identify the message sent from Python.
+            call_back: A callback function that takes the message value as its argument.
+        """
+        _ = self.notify_address_callback(name, call_back)
 
     def update_all[T: Copyable & Deinitable, //](mut self, name: String, mut param: List[T]):
         """Update a List with every value sent from Python under `name` since the last block, in the order they were received.
@@ -238,7 +309,8 @@ struct Messenger(Copyable, Movable):
             except error:
                 print("Error occurred while updating message '", name, "'. Error: ", error)
         return False
-
+    
+    @deprecated("The 'capturing' keyword is removed in Mojo 1.3. Use explicit closures and passing a callback as an argument instead.")
     def notify_address_callback_all[T: Copyable & Deinitable, //, call_back: def(List[T]) capturing -> None](mut self, name: String) -> Bool:
         """
         Get notified if any messages are received and execute a provided callback function with all of their values, in the order they were received.
@@ -268,6 +340,36 @@ struct Messenger(Copyable, Movable):
                 print("Error occurred while handling callback message. Error: ", error)
         return False
 
+    def notify_address_callback_all[T: Copyable & Deinitable, //, F: def(List[T]) -> None](mut self, name: String, call_back: F) -> Bool:
+        """
+        Get notified if any messages are received and execute a provided callback function with all of their values, in the order they were received.
+
+        The message type comes from the element type of the callback's argument. For example, a callback
+        taking a `List[List[Int]]` responds to `send_ints` from Python, and one taking a `List[Float64]`
+        responds to `send_float`. The callback is called once per block, with every value sent that block.
+
+        Parameters:
+            T: The type of each element of the callback's argument, inferred from `call_back`.
+            F: The function type infered from call_back.
+
+        Args:
+            name: A `String` to identify the messages sent from Python.
+            call_back: A callback function that takes a List of the message values as its argument.
+        Returns:
+            A `Bool` indicating whether any messages were sent from Python under the specified name.
+        """
+        if self._top_of_block[]:
+            try:
+                ref manager = self._messenger_manager[]
+                var opt = manager._get_messages[T](self.get_name_with_namespace(name)[])
+                if opt:
+                    call_back(opt.value())
+                    return True
+            except error:
+                print("Error occurred while handling callback message. Error: ", error)
+        return False
+    
+    @deprecated("The 'capturing' keyword is removed in Mojo 1.3. Use explicit closures and passing a callback as an argument instead.")
     def address_callback_all[T: Copyable & Deinitable, //, call_back: def(List[T]) capturing -> None](mut self, name: String):
         """
         Executes a given callback function with every value sent from Python under `name` since the last block, in the order they were received.
@@ -283,6 +385,21 @@ struct Messenger(Copyable, Movable):
         """
         _ = self.notify_address_callback_all[call_back](name)
 
+    def address_callback_all[T: Copyable & Deinitable, //, F: def(List[T]) -> None](mut self, name: String, call_back: F):
+        """
+        Executes a given callback function with every value sent from Python under `name` since the last block, in the order they were received.
+
+        The message type comes from the element type of the callback's argument, as described in `notify_address_callback_all`.
+
+        Parameters:
+            T: The type of each element of the callback's argument, inferred from `call_back`.
+            F: The function type infered from call_back.
+
+        Args:
+            name: A `String` to identify the messages sent from Python.
+            call_back: A callback function that takes a List of the message values as its argument.
+        """
+        _ = self.notify_address_callback_all(name, call_back)
 
     ## Sending messages out
 
