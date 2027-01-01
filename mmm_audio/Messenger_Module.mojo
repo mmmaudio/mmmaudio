@@ -74,6 +74,12 @@ struct Messenger(Copyable, Movable):
         self.namespace = namespace
         self.key_dict = Dict[String, String]()
 
+    @staticmethod
+    def new[W: WorldIsMessagable](world: Pointer[mut=True, W, MutUntrackedOrigin], namespace: Optional[String] = None) -> MessengerInstance:
+        from std.memory.alloc import unsafe_alloc
+        var ptr = unsafe_alloc[Messenger](1)
+        ptr.unsafe_write(Messenger(world, namespace))
+        return ptr
 
     @doc_hidden
     def get_name_with_namespace(mut self, name: String) raises -> Pointer[mut=False, String, origin_of(self.key_dict[name])]:
