@@ -55,6 +55,8 @@ struct MidiKeyboard(Movable, Copyable):
     var filter_cutoff: Lag[]
     var filter_resonance: Float64
     var moog_filter: VAMoogLadder[1,TimesOversampling.x2]
+    var note_ons: List[List[Int]]
+    var note_offs: List[List[Int]]
     var ccs: List[List[Int]]
     var bend_mul: Float64
 
@@ -73,6 +75,8 @@ struct MidiKeyboard(Movable, Copyable):
         self.filter_cutoff.input = 20000.0
         self.filter_resonance = 0.5
         self.moog_filter = VAMoogLadder[1,TimesOversampling.x2](self.world)
+        self.note_ons = List[List[Int]]()
+        self.note_offs = List[List[Int]]()
         self.ccs = List[List[Int]]()
         self.bend_mul = 1.0
 
@@ -83,26 +87,17 @@ struct MidiKeyboard(Movable, Copyable):
         if self.messenger.notify_update("load_file", self.file_name):
             self.loadBuffer()
 
-        # midi_note_on and midi_note_off are [channel, note, velocity] lists. notify_update_all gives every
+        # midi_note_on and midi_note_off are [channel, note, velocity] lists. update_all gets every
         # message sent since the last block, in the order they were sent.
-        # next_gate opens a free voice's gate for a note on...
-        
-        def on_callback(notes: List[List[Int]]) capturing -> None:
-            for ref note in notes:
-                var voice = self.poly.next_gate(self.voices, note[1], True)
-                if voice >= 0:
-                    var midi = Float64(note[1]) + self.voices[voice].just_offset[note[1] % 12]
-                    self.voices[voice].freq = midicps(midi)
-                    self.voices[voice].vol = Float64(note[2]) / 127.0
-        self.messenger.address_callback_all[on_callback]("midi_note_on")
+        self.messenger.update_all("midi_note_on", self.note_ons)
+        self.messenger.update_all("midi_note_off", self.note_offs)
 
-        # ...and closes the gate of the voice playing that note for a note off. Note offs are handled after
-        # note ons so a note that starts and stops in the same block doesn't get stuck on.
-        def off_callback(notes: List[List[Int]]) capturing -> None:
-            for ref note in notes:
-                _ = self.poly.next_gate(self.voices, note[1], False)
-        self.messenger.address_callback_all[off_callback]("midi_note_off")
-                
+        # next_notes opens a free voice's gate for each note on and closes the gate of the voice playing that note
+        # for each note off. The callback sets up each voice that is opened.
+        def on_callback(mut voice: OscVoice, note: List[Int]) capturing -> None:
+            voice.freq = midicps(Float64(note[1]) + voice.just_offset[note[1] % 12])
+            voice.vol = Float64(note[2]) / 127.0
+        self.poly.next_notes[on_callback](self.voices, self.note_ons, self.note_offs)
 
         # add the output of all the voices
         var out = 0.0

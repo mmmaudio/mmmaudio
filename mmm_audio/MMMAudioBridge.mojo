@@ -54,6 +54,9 @@ def make_bridge_module(name: StaticString) raises -> PythonObject:
         .def_method[Bridge.update_trigs_msg]("update_trigs_msg")
         .def_method[Bridge.update_string_msg]("update_string_msg")
         .def_method[Bridge.update_strings_msg]("update_strings_msg")
+        .def_method[Bridge.py_get_devices]("py_get_devices")
+        .def_method[Bridge.query_msgs_by_key]("receive_messages")
+        .def_method[Bridge.set_listening]("set_listening")
     return m.finalize()
 
 
@@ -291,6 +294,21 @@ struct MMMAudioBridge(Movable, Writable):
         return config
 
     @staticmethod
+    def py_get_devices(py_selfA: PythonObject) raises -> PythonObject:
+        var py_self = py_selfA.downcast_value_ptr[Self]() 
+        ref portaudio = py_self[].portaudio_ptr[]
+        var devices = Python.list()
+        
+        for device in range(portaudio.device_count()):
+            var info = portaudio.device_info(device)
+            devices.append(String(unsafe_from_utf8_ptr=info[].name))
+            devices.append(Int(info[].max_input_channels))
+            devices.append(Int(info[].max_output_channels))
+            # devices[String(unsafe_from_utf8_ptr=info[].name)]["max_input_channels"] = Int(info[].max_input_channels)
+            # devices[String(unsafe_from_utf8_ptr=info[].name)]["max_output_channels"] = Int(info[].max_output_channels)
+        
+        return devices
+    @staticmethod
     def open_audio_stream(py_selfA: PythonObject) raises -> PythonObject:
         """Open the PortAudio stream and let its callback start firing.
 
@@ -503,6 +521,102 @@ struct MMMAudioBridge(Movable, Writable):
 
         return PythonObject(None)
 
+    # =======================================================================
+    # Message out methods
+    # =======================================================================
+    @staticmethod
+    def set_listening(py_selfA: PythonObject, listening: PythonObject) raises -> PythonObject:
+        """Tell the graph whether Python has any callbacks registered for its messages. While it doesn't, `Messenger.send_*` does nothing."""
+        var py_self = py_selfA.downcast_value_ptr[Self]()
+
+        py_self[].audio_state_ptr[].pools.acquire()
+        try:
+            py_self[].environment_ptr[].out_messenger_manager.set_listening(Bool(py=listening))
+        finally:
+            py_self[].audio_state_ptr[].pools.release()
+
+        return PythonObject(None)
+
+    @staticmethod
+    def query_msgs_by_key(py_selfA: PythonObject, container: PythonObject) raises -> PythonObject:
+        """
+        Append every outgoing message whose key is in `container` to that key's list, then clear all of them.
+
+        `container` is a dict of empty lists. Single values are appended as they are, lists as Python lists, and a trig as True.
+
+        Reading and clearing happen under one lock, so a message the audio thread hands over in between can't be cleared unread.
+        """
+        var py_self = py_selfA.downcast_value_ptr[Self]()
+
+        py_self[].audio_state_ptr[].pools.acquire()
+
+        try:
+            ref manager = py_self[].environment_ptr[].out_messenger_manager
+            for py_key in container:
+                var key = String(py=py_key)
+                var received = container[py_key]
+
+                if manager.get_trig(key):
+                    _ = received.append(PythonObject(True))
+
+                var bools = manager._get_messages[Bool](key)
+                if bools:
+                    for val in bools.value():
+                        _ = received.append(PythonObject(val))
+
+                var floats = manager._get_messages[Float64](key)
+                if floats:
+                    for val in floats.value():
+                        _ = received.append(PythonObject(val))
+
+                var ints = manager._get_messages[Int](key)
+                if ints:
+                    for val in ints.value():
+                        _ = received.append(PythonObject(val))
+
+                var strings = manager._get_messages[String](key)
+                if strings:
+                    for val in strings.value():
+                        _ = received.append(PythonObject(val))
+
+                var bool_lists = manager._get_messages[List[Bool]](key)
+                if bool_lists:
+                    for vals in bool_lists.value():
+                        var py_vals = Python.list()
+                        for val in vals:
+                            _ = py_vals.append(PythonObject(val))
+                        _ = received.append(py_vals)
+
+                var float_lists = manager._get_messages[List[Float64]](key)
+                if float_lists:
+                    for vals in float_lists.value():
+                        var py_vals = Python.list()
+                        for val in vals:
+                            _ = py_vals.append(PythonObject(val))
+                        _ = received.append(py_vals)
+
+                var int_lists = manager._get_messages[List[Int]](key)
+                if int_lists:
+                    for vals in int_lists.value():
+                        var py_vals = Python.list()
+                        for val in vals:
+                            _ = py_vals.append(PythonObject(val))
+                        _ = received.append(py_vals)
+
+                var string_lists = manager._get_messages[List[String]](key)
+                if string_lists:
+                    for vals in string_lists.value():
+                        var py_vals = Python.list()
+                        for val in vals:
+                            _ = py_vals.append(PythonObject(val))
+                        _ = received.append(py_vals)
+
+        finally:
+            py_self[].environment_ptr[].out_messenger_manager.empty_msg_dicts()
+            py_self[].audio_state_ptr[].pools.release()
+
+        return PythonObject(None)
+
     def get_audio_samples(mut self, loc_in_buffer: MutPointer[Float32, ...], mut loc_out_buffer: MutPointer[Float64, ...]) raises:
         # The per-sample loop lives in the graph's library (see GraphBlock),
         # so the whole block is one call across the library boundary.
@@ -521,6 +635,19 @@ struct MMMAudioBridge(Movable, Writable):
         if self.audio_state_ptr[].pools.try_acquire():
             try:
                 self.environment_ptr[].messenger_manager.transfer_msgs()
+            finally:
+                self.audio_state_ptr[].pools.release()
+
+    def transfer_out_msgs_if_free(mut self) raises:
+        """Hand the messages the graph sent during this block over to Python.
+
+        Only the thread rendering the graph touches the outgoing pools, so
+        `Messenger.send_*` needs no lock. If Python is mid-read they stay in
+        the pools and are handed over a block later.
+        """
+        if self.audio_state_ptr[].pools.try_acquire():
+            try:
+                self.environment_ptr[].out_messenger_manager.transfer_msgs()
             finally:
                 self.audio_state_ptr[].pools.release()
 
@@ -571,6 +698,7 @@ struct MMMAudioBridge(Movable, Writable):
         try:
             unsafe_memset_zero(scratch, block_size * num_out)
             self.get_audio_samples(in_buffer, scratch)
+            self.transfer_out_msgs_if_free()
         finally:
             self.audio_state_ptr[].graph.release()
 
@@ -624,7 +752,14 @@ struct MMMAudioBridge(Movable, Writable):
                 py_self[].audio_state_ptr[].pools.release()
 
             py_self[unsafe_offset=0].get_audio_samples(loc_in_buffer, loc_out_buffer)
+
+            py_self[].audio_state_ptr[].pools.acquire()
+            try:
+                py_self[].environment_ptr[].out_messenger_manager.transfer_msgs()
+            finally:
+                py_self[].audio_state_ptr[].pools.release()
         finally:
             py_self[].audio_state_ptr[].graph.release()
 
         return PythonObject(None)
+        

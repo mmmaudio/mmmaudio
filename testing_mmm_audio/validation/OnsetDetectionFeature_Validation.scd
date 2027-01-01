@@ -2,7 +2,7 @@ var dir = thisProcess.nowExecutingPath.dirname;
 s.waitForBoot{
 	~time_series = Array.newClear(10);
 
-	b = Buffer.read(s,FluidFilesPath("Nicol-LoopE-M.wav"));
+	b = Buffer.read(s,dir.dirname.dirname+/+"resources/beat.wav");
 	f = Buffer(s);
 
 	10.do{
@@ -10,6 +10,7 @@ s.waitForBoot{
 		FluidBufOnsetFeature.processBlocking(
 			server: s,
 			source: b,
+			numChans: 1, // only the left channel, like the Mojo version
 			features: f,
 			metric: metric,
 			windowSize:1024,

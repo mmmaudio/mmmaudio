@@ -38,6 +38,7 @@ from .ComplexFFTProcess_Module import *
 from .Polyphony import *
 from .Patterns import *
 from .Synthesizers import *
+from .Utilities import *
 
 from std.random import random_float64, random_si64
 from std.math import *

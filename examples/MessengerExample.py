@@ -74,4 +74,40 @@ a.send_bool("tone_1.gate",False)
 # A callback function can also be used for complex message handling (such as appending values to a list).
 a.send_floats("callback", [1.0, 2.0, 3.0])
 
+
+a.stop_audio()
+
+
+
+# Messages can be received from Mojo, when received they will run a callback function for the given address. Mojo pools the outgoing messages and delivers them as a list when polled. This can either be a list of lists (if send_floats/strings/ints/bools is used) or a list of values. For the most consistent behavior these callbacks should be registered before the audio process starts (they can be edited while running with no issues)
+
+from mmm_python import *
+
+a = MMMAudio(128 * 8, graph_name="MessengerExample", package_name="examples")
+
+def list_mojo_callback(vals):
+    # The callback is passed a list of lists of all values sent from Mojo since the last poll.
+    val = vals[0]
+    print("Received values " + str(val) +  " from Mojo.")
+
+def mojo_callback(vals):
+    val = vals[0]
+    print("Mojo says: " + val)
+
+a.register_response_callback("list_from_mojo", list_mojo_callback)
+
+a.register_response_callback("string_from_mojo", mojo_callback)
+
+# This Messenger has the namespace "namespaced" in Mojo, so its keys start with "namespaced." for sending and for receiving
+def namespaced_callback(vals):
+    for ints in vals:
+        print("Received ints " + str(ints) + " from namespaced.ints")
+
+a.register_response_callback("namespaced.ints", namespaced_callback)
+
+a.start_audio()
+
+# Mojo rounds these floats and sends them back as ints
+a.send_floats("namespaced.floats", [1.2, 2.7, 440.4])
+
 a.stop_audio()

@@ -1,0 +1,41 @@
+
+###################### Imports go here ##########################
+
+
+
+###################### Your Application ##########################
+
+midi_task = None
+# Where the MMMAudio instance is stored, you can change this name if desired but it must be changed in the restart_audio() function as well.
+mmm_instance : MMMAudio | None = None
+
+
+def main():
+    # Runs the on_startup function when the PySide6 app loads.
+    on_startup()
+    
+    
+def on_startup():
+    global midi_task
+    # What your application does when booted.
+    restart_audio()
+    mmm_instance.start_audio()
+    midi_task = asyncio.create_task(midi_loop(default_settings["midi_in"], async_queue))
+
+def on_exit():
+    # What your application does on close.
+    global mmm_instance
+    global midi_task
+    
+    if midi_task:
+        midi_task.cancel()
+        mmm_instance.exit_all()
+
+# OSC handling here, see the OSCExample example
+def osc_callback(client_address, key, *args):
+        print(f"From:  {{client_address}} | key: {{key}} | Args:  {{args}}")
+
+# Midi handling here, see the MidiKeyboard example
+def midi_callback(msg, timestamp, data=None):
+    parsed = midi.MidiMessage.parse(msg)
+

@@ -49,10 +49,23 @@ trait FFTProcessable(Movable,Copyable, Deinitable):
     using a struct that implements FFTProcessable.
     """
     def next_frame(mut self, mut magnitudes: List[Float64], mut phases: List[Float64]) -> None:
+        """Process one FFT frame of a mono signal.
+
+        Args:
+            magnitudes: The magnitude of each frequency bin, to be changed in place.
+            phases: The phase of each frequency bin in radians, to be changed in place.
+        """
         return None
     def next_stereo_frame(mut self, mut magnitudes: List[SIMD[DType.float64,2]], mut phases: List[SIMD[DType.float64,2]]) -> None:
+        """Process one FFT frame of a stereo signal.
+
+        Args:
+            magnitudes: The magnitudes of the left and right channels for each frequency bin, to be changed in place.
+            phases: The phases of the left and right channels for each frequency bin in radians, to be changed in place.
+        """
         return None
     def get_messages(mut self) -> None:
+        """Retrieve messages from Python. Called at the top of each audio block. Put Messenger updates here."""
         return None
 
 struct FFTProcess[T: FFTProcessable, ifft: Bool = True,input_window_shape: WindowType = WindowType.hann, output_window_shape: WindowType = WindowType.hann](Movable,Copyable):
@@ -70,6 +83,11 @@ struct FFTProcess[T: FFTProcessable, ifft: Bool = True,input_window_shape: Windo
     var buffered_process: BufferedProcess[FFTProcessor[Self.T, Self.ifft], output=Self.ifft, input_window_shape=Self.input_window_shape, output_window_shape=Self.output_window_shape]
 
     def get_process(mut self) -> ref[self.buffered_process.process.process] Self.T:
+        """Get a reference to the FFTProcessable struct that processes the FFT frame to read its values or change its settings.
+
+        Returns:
+            A reference to the user defined struct.
+        """
         return self.buffered_process.process.process
 
     def __init__(out self, world: World, var process: Self.T, window_size: Int, hop_size: Int):

@@ -205,6 +205,14 @@ struct DattorroReverb[interp: Interp = Interp.none](Movable, Copyable):
         self.damping = damping
 
     def next(mut self, input: MFloat[2]) -> MFloat[2]:
+        """Process one sample through the reverb.
+
+        Args:
+            input: The stereo input sample. The channels are mixed to mono before the reverb.
+
+        Returns:
+            The stereo reverb signal, without any of the dry signal.
+        """
         
         var upper = (input[0] + input[1]) * 0.5
         upper = self.pre_delay.next(upper,self.pre_delay_time)
@@ -306,6 +314,11 @@ struct Flanger[num_chans: SIMDLength = 1, interp: Interp = Interp.lagrange4](Mov
     var lfo: LFOsc[]
 
     def __init__(out self, world: World):
+        """Initialize the Flanger.
+
+        Args:
+            world: Pointer to the MMMWorld instance.
+        """
         self.world = world
         self.comb = Comb[Self.num_chans, Self.interp](self.world, max_delay_time=0.05)
         self.lfo = LFOsc[](world)

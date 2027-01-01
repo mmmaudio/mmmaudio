@@ -5,19 +5,9 @@ from mmm_audio.functions import _splitmix64, _GOLDEN64, rrand, exprand, clip
 from mmm_audio.BooleanTests import RisingBoolDetector
 
 struct SIMDRand[N: SIMDLength = 1](Copyable, Movable):
-    """A xorshift64 generator that advances every SIMD lane in one step.
+    """A xorshift64 generator that is an efficient random number generator for SIMD lanes.
 
-    `std.random` has no vector generator: `random_float64` and friends return one scalar per
-    call and cost about 23ns each, so filling an N lane vector from them costs N calls. This
-    keeps one independent xorshift64 stream per lane in a single SIMD register, so a whole
-    vector costs roughly 1.7ns however wide it is.
-
-    Unlike [rrand](#rrand) it carries state, so it has to be owned by whatever is generating
-    the samples. That is the point: no call into the global generator per sample.
-
-    The generator is fine for audio noise and better than the LCGs common in DSP code, but
-    xorshift64 does fail parts of BigCrush. Use `std.random` where randomness quality is
-    load bearing, such as dither for mastering.
+    Not as random as `std.random`, but much faster for SIMD lanes.
 
     Parameters:
         N: Number of SIMD lanes, one independent stream each.
@@ -134,6 +124,7 @@ struct PinkNoise[num_chans: SIMDLength = 1](Copyable, Movable):
     var b4: MFloat[Self.num_chans]
     var b5: MFloat[Self.num_chans]
     var b6: MFloat[Self.num_chans]
+    var simd_rand: SIMDRand[Self.num_chans]
 
     def __init__(out self):
         """Initialize the PinkNoise struct."""
@@ -144,6 +135,7 @@ struct PinkNoise[num_chans: SIMDLength = 1](Copyable, Movable):
         self.b4 = MFloat[Self.num_chans](0.0)
         self.b5 = MFloat[Self.num_chans](0.0)
         self.b6 = MFloat[Self.num_chans](0.0)
+        self.simd_rand = SIMDRand[Self.num_chans]()
 
     def next(mut self, gain: MFloat[Self.num_chans] = MFloat[Self.num_chans](1.0)) -> MFloat[Self.num_chans]:
         """Generate the next pink noise sample.
@@ -155,7 +147,8 @@ struct PinkNoise[num_chans: SIMDLength = 1](Copyable, Movable):
             The next pink noise sample scaled by gain.
         """
         # Generate white noise SIMD
-        var white = rrand(MFloat[Self.num_chans](-1.0), MFloat[Self.num_chans](1.0))
+        # var white = rrand(MFloat[Self.num_chans](-1.0), MFloat[Self.num_chans](1.0))
+        var white = self.simd_rand.bipolar()
 
         # Filter white noise to get pink noise (Voss-McCartney algorithm)
         self.b0 = self.b0 * 0.99886 + white * 0.0555179
@@ -167,6 +160,7 @@ struct PinkNoise[num_chans: SIMDLength = 1](Copyable, Movable):
 
         # Sum the filtered noise sources
         var pink = self.b0 + self.b1 + self.b2 + self.b3 + self.b4 + self.b5 + self.b6 + white * 0.5362
+        self.b6 = white * 0.115926  # used in the next sample
 
         # Scale and return the result
         return pink * (gain * 0.125)
@@ -179,10 +173,12 @@ struct BrownNoise[num_chans: SIMDLength = 1](Copyable, Movable):
     """
 
     var last_output: MFloat[Self.num_chans]
+    var simd_rand: SIMDRand[Self.num_chans]
 
     def __init__(out self):
         """Initialize the BrownNoise struct."""
         self.last_output = MFloat[Self.num_chans](0.0)
+        self.simd_rand = SIMDRand[Self.num_chans]()
 
     def next(mut self, gain: MFloat[Self.num_chans] = MFloat[Self.num_chans](1.0)) -> MFloat[Self.num_chans]:
         """Generate the next brown noise sample.
@@ -194,7 +190,7 @@ struct BrownNoise[num_chans: SIMDLength = 1](Copyable, Movable):
             The next brown noise sample scaled by gain.
         """
         # Generate white noise SIMD
-        var white = rrand(MFloat[Self.num_chans](-1.0), MFloat[Self.num_chans](1.0))
+        var white = self.simd_rand.bipolar()
 
         # Integrate white noise to get brown noise
         self.last_output += (white - self.last_output) * 0.02
@@ -238,10 +234,8 @@ struct TExpRand[num_chans: SIMDLength = 1](Copyable, Movable):
             return self.stored_output
         
         var rising_edge: MBool[Self.num_chans] = trig & ~self.last_trig
-        var randi = exprand(min, max)
-        comptime for i in range(Self.num_chans):
-            if rising_edge[i]:
-                self.stored_output[i] = randi[i]
+        if any(rising_edge):
+            self.stored_output = rising_edge.select(exprand(min, max), self.stored_output)
         self.last_trig = trig
         return self.stored_output
 
@@ -309,6 +303,11 @@ struct LFSRNoise[num_chans: SIMDLength = 1](Copyable, Movable):
     var top_freq:               Float64
 
     def __init__(out self, world: World):
+        """Initialize the LFSRNoise.
+
+        Args:
+            world: Pointer to the MMMWorld instance.
+        """
         self.world                = world
         self.freq_mul             = 1.0 / world[].sample_rate
         self.top_freq             = world[].sample_rate / 2.0

@@ -6,17 +6,19 @@ comptime hop_size = window_size // 2
 struct PaulStretchWindow[window_size: Int](FFTProcessable):
     var world: World
     var m: Messenger
+    var rng: SIMDRand[2]
 
     def __init__(out self, world: World):
         self.world = world
         self.m = Messenger(self.world)
+        self.rng = SIMDRand[2]()
 
     def get_messages(mut self) -> None:
         pass
 
     def next_stereo_frame(mut self, mut mags: List[MFloat[2]], mut phases: List[MFloat[2]]) -> None:
         for ref p in phases:
-            p = MFloat[2](random_float64(0.0, 2.0 * 3.141592653589793), random_float64(0.0, 2.0 * 3.141592653589793))
+            p = self.rng.uniform() * two_pi
 
 # User's Synth
 struct PaulStretch(Movable, Copyable):

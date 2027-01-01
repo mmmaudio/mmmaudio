@@ -250,8 +250,8 @@ struct Env(Movable, Copyable):
 
         Parameters:
             num_chans: Number of SIMD channels in the output buffer.
-            win_type: A WindowType to apply to the envelope. See [WindowType](MMMMAudio.md#struct-windowtype) struct for available window types.
-            interp: Interpolation mode used when reading the window. See [Interp](MMMMAudio.md#struct-interp) struct for available interpolation types.
+            win_type: A WindowType to apply to the envelope. See [WindowType](MMMWorld.md#struct-windowtype) struct for available window types.
+            interp: Interpolation mode used when reading the window. See [Interp](MMMWorld.md#struct-interp) struct for available interpolation types.
 
         Args:
             world: Pointer to the MMMWorld.
@@ -295,7 +295,7 @@ def buf_read[num_chans: SIMDLength, interp: Interp = Interp.linear, bWrap: Bool 
 
     Parameters:
         num_chans: Number of SIMD channels stored in the buffer.
-        interp: Interpolation mode used for buffer lookup. See [Interp](MMMMAudio.md#struct-interp) struct for available interpolation types.
+        interp: Interpolation mode used for buffer lookup. See [Interp](MMMWorld.md#struct-interp) struct for available interpolation types.
         bWrap: Whether the read should wrap around the buffer edges.
 
     Args:
@@ -307,7 +307,7 @@ def buf_read[num_chans: SIMDLength, interp: Interp = Interp.linear, bWrap: Bool 
     Returns:
         The envelope value at the specified phase.
     """
-    comptime if interp == Interp.sinc:
+    comptime if interp.is_sinc():
         var val = env_buffer.at_phase[interp=interp,bWrap=bWrap](world, phase, prev_phase)
         return val
     else:
@@ -553,7 +553,7 @@ struct ADSREnv(Movable, Copyable, PolyReset):
 struct Compressor[num_chans: SIMDLength, ov_samp: TimesOversampling = TimesOversampling.none, filter_type: OversamplingFilter = OversamplingFilter.iir](Movable, Copyable):
     """Compressor from Nathan Ho's [Negative Compression web post](https://nathan.ho.name/posts/negative-compression/).
     
-    Params:
+    Parameters:
         num_chans: Number of channels of input/output.
         ov_samp: TimesOversampling factor for oversampling the input signal before compression.
         filter_type: [OversamplingFilter](Oversampling.md#struct-oversamplingfilter) type for the oversampling filter, used only when `ov_samp` is not `none`. Default is IIR, which adds only a few samples of latency but delays high frequencies more than low ones. FIR delays every frequency by the same amount, so use it when the compressed signal is mixed back with the original, as in parallel compression. Going up and back down, the FIR adds 44.5 samples at x2, 50.75 at x4, 53.375 at x8 and 54.4375 at x16 at 48 kHz and above, and more below 48 kHz (80.5 at x2 at 44.1 kHz). The latency is always fractional, so a dry signal needs an accurate fractional delay to line up in the treble. [ParallelCompressor](Envelopes.md#struct-parallelcompressor) handles this for you.
@@ -575,19 +575,16 @@ struct Compressor[num_chans: SIMDLength, ov_samp: TimesOversampling = TimesOvers
         Args:
             world: Pointer to the MMMWorld.
         """
-        self.amp = Amplitude[Self.num_chans](world)
-        
-        self.lag = LagUD[1](world)
-        self.lag.sample_rate = world[].sample_rate * Float64(Self.ov_samp.times)
+        # amp and lag run once per oversampled sample
+        var oversampled_world = world[].create_subworld(Self.ov_samp)
+        self.amp = Amplitude[Self.num_chans](oversampled_world, 0.001, 0.01)
+        self.lag = LagUD[1](oversampled_world, 0.1, 0.01)
 
         self.denom = sqrt(Float64(Self.num_chans))
         self.sidechain = 1.0
 
         self.changed = Changed(0.01)
         self.changed2 = Changed(0.1)
-
-        self.lag.set_lag_times(0.01, 0.1)
-        self.amp.set_params(0.001, 0.01)
 
         self.upsampler = Upsampler[Self.num_chans, Self.ov_samp, Self.filter_type](world)
         self.downsampler = Downsampler[Self.num_chans, Self.ov_samp, Self.filter_type](world)
@@ -649,7 +646,7 @@ struct Compressor[num_chans: SIMDLength, ov_samp: TimesOversampling = TimesOvers
         var c1 = self.changed.next(attack)
         var c2 = self.changed2.next(release)
         if c1 or c2:
-            self.lag.set_lag_times(release, attack) # backwards because gain reduction is 1 when there is no gain reduction so the attack goes down and the release goes up
+            self.lag.set_lag_times(release, attack)
 
         var amp = self.amp.next(input).reduce_add() / self.denom
         var amp_db = ampdb(max(amp, dbamp(MFloat[1](-100.0)))) 

@@ -103,6 +103,11 @@ struct SoftClipAD[num_chans: SIMDLength = 1, ov_samp: TimesOversampling = TimesO
     var initialized: Bool
 
     def __init__(out self, world: World):
+        """Initialize the SoftClipAD.
+
+        Args:
+            world: Pointer to the MMMWorld instance.
+        """
         self.x1 = MFloat[Self.num_chans](0.0)
         self.x2 = MFloat[Self.num_chans](0.0)
         self.ad2_x1 = MFloat[Self.num_chans](0.0)
@@ -896,8 +901,8 @@ struct WaveShaper[num_chans: SIMDLength = 1, interp: Interp = Interp.linear, tim
         Args:
             world: A pointer to the MMMWorld.
         """
-        comptime assert Self.interp != Interp.sinc, (
-            "WaveShaper does not support Interp.sinc. Use Interp.cubic for a smooth curve, and times_ov for anti-aliasing."
+        comptime assert not Self.interp.is_sinc(), (
+            "WaveShaper does not support Interp.sinc or Interp.sinc16. Use Interp.cubic for a smooth curve, and times_ov for anti-aliasing."
         )
 
         self.world = world

@@ -4,6 +4,8 @@ from pythonosc.dispatcher import Dispatcher
 from pythonosc.osc_server import AsyncIOOSCUDPServer
 from pythonosc.udp_client import SimpleUDPClient
 
+from mmm_python import ctrl_c
+
 
 class OSCServer:
     """A threaded OSC server using python-osc library. With a given message handler function, will call that function on incoming messages."""
@@ -16,9 +18,9 @@ class OSCServer:
         """Initialize the OSC server with IP, port, and message handler.
         
         Args:
-            in_ip (str): IP address to bind the server to. If "0.0.0.0", listens on all interfaces. This is the default. Set to a specific IP to only accept messages from that interface.
+            in_ip (str): IP address to accept messages from. If "0.0.0.0", which is the default, messages from any address are accepted. The server always listens on all of this computer's network interfaces.
             port (int): Port number to listen on.
-            osc_msg_handler (function): Function to handle incoming OSC messages.
+            osc_msg_handler (function): Function to handle incoming OSC messages. By default they are printed.
         """
 
         self.in_ip = in_ip
@@ -34,10 +36,8 @@ class OSCServer:
             self.osc_msg_handler(client_address, key, *args)
 
     def default_handler(self, client_address, key, *args):
-        client_ip = client_address[0]
-        client_port = client_address[1]
-        if client_ip == self.in_ip:
-            print(f"From {client_ip}:{client_port} | {key} | Args: {args}")
+        """Print a message. `filter_handler` has already checked where it came from."""
+        print(f"From {client_address[0]}:{client_address[1]} | {key} | Args: {args}")
         
     def set_osc_msg_handler(self, handler):
         """Set a custom OSC message handler.
@@ -57,8 +57,13 @@ class OSCServer:
         self.stop_flag.clear()
         self.thread = threading.Thread(target=self._run_server, daemon=False)
         self.thread.start()
+        ctrl_c.watch(self)
         print("OSC Server thread started")
     
+    def request_stop(self):
+        """Tell the server to stop, without waiting for it. Ctrl-C and `MMMAudio.exit_all` do this for every OSCServer."""
+        self.stop_flag.set()
+
     def stop(self):
         """Stop the OSC server gracefully"""
         if not self.thread or not self.thread.is_alive():
@@ -87,7 +92,8 @@ class OSCServer:
         server = AsyncIOOSCUDPServer(("0.0.0.0", self.port), self.dispatcher, asyncio.get_event_loop())
         self.transport, protocol = await server.create_serve_endpoint()
         
-        print(f"OSC Server listening on {self.in_ip}:{self.port}")
+        source = "any address" if self.in_ip == "0.0.0.0" else self.in_ip
+        print(f"OSC Server listening on port {self.port} for messages from {source}")
         
         try:
             while not self.stop_flag.is_set():

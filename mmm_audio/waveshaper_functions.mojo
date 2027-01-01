@@ -13,6 +13,19 @@ def cheby_fill(
     normalize: Bool = True,
     zero_offset: Bool = False,
 ) -> Buffer:
+    """Fill a single channel Buffer with a sum of Chebyshev polynomials of the first kind.
+
+    Args:
+        amplitudes: One amplitude per polynomial, starting with T1. These control the
+            relative strength of the corresponding harmonics in the resulting waveshaper curve.
+        size: Number of frames in the table.
+        normalize: Whether to scale the table to a peak of 1.
+        zero_offset: Whether to apply DC corrections for even
+            polynomials and normalize the table as a transfer function.
+
+    Returns:
+        A Buffer with one channel, `size` frames long.
+    """
     var data = List[List[Float64]]()
     data.append(cheby_table(size, amplitudes, normalize, zero_offset))
     return Buffer(data^, 48000.0)

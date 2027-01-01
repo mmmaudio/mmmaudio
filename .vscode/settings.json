@@ -3,6 +3,7 @@
     "python.defaultInterpreterPath": "${workspaceFolder}/.pixi/envs/default/bin/python",
     "python.terminal.activateEnvironment": false,
     "python.terminal.focusAfterLaunch": false,
+    "terminal.integrated.showExitAlert": false,
     "python.REPL.sendToNativeREPL": false,
     "python-envs.defaultEnvManager": "ms-python.python:system",
     "terminal.integrated.env.osx": { "PYTHON_BASIC_REPL": "1" },

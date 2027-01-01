@@ -50,7 +50,7 @@ nav:
     - Overview: api/index.md
     - Core DSP: 
       - Analysis: api/Analysis.md
-      - Buffer Analysis: api/BufAnalysis.md
+      - Buffer Analysis: api/python/BufAnalysis.md
       - Buffer: api/Buffer.md
       - BufferedProcess: api/BufferedProcess.md
       - Data: api/Data.md
@@ -63,8 +63,8 @@ nav:
       - FFT Processes: api/FFT_Processes.md
       - Filters: api/Filters.md
       - MLP Mojo: api/MLP.md
-      - MLP PyTorch: api/MLP_Python.md
-      - MLP Trainer GUI: api/MLP_Trainer.md
+      - MLP PyTorch: api/python/MLP_Python.md
+      - MLP Trainer GUI: api/python/MLP_Trainer.md
       - Noise: api/Noise.md
       - Onset Detection: api/OnsetDetection.md
       - Osc: api/Oscillators.md
@@ -76,21 +76,24 @@ nav:
       - Reverbs & Delay FX: api/ReverbsDelayFX.md
       - Sound File I/O: api/sound_file.md
       - Synthesizers: api/Synthesizers.md
-      - Utilities: api/functions.md
+      - Functions: api/functions.md
+      - Python Functions: api/python/functions.md
+      - Utilities: api/Utilities.md
       - Sinc Interpolation: api/SincInterpolator.md
     - Core Framework:
       - World: api/MMMWorld.md
-      - Python MMMAudio Class: api/MMMAudio.md
+      - Python MMMAudio Class: api/python/MMMAudio.md
       - Messenger: api/Messenger.md
       - Patterns: api/Patterns.md
-      - Scheduler: api/Scheduler.md
-      - HID Devices: api/hid_devices.md
+      - Python Patterns: api/python/Patterns.md
+      - Scheduler: api/python/Scheduler.md
+      - HID Devices: api/python/hid_devices.md
     - Utilities:
       - Windows: api/Windows.md
       - Print: api/Print.md
-      - GUIs: api/GUI.md
+      - GUIs: api/python/GUI.md
       - Mojo Boolean Tests: api/BooleanTests.md
-      - OSC Messaging: api/OSCServer.md
+      - OSC Messaging: api/python/OSCServer.md
   # - Examples nav tree is built dynamically from the examples directory
   - Contributing:
     - Overview: contributing/index.md

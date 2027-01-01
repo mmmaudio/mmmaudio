@@ -99,7 +99,14 @@ def spectral_freqs_prepare(
     return
 
 trait GetFloat64Featurable:
-    def get_features(self) -> List[Float64]:...
+    """An analysis that returns its features as a list of Float64s. Structs need this trait to be used for buffer analysis."""
+    def get_features(self) -> List[Float64]:
+        """Get the features from the most recent analysis frame.
+
+        Returns:
+            The current features.
+        """
+        ...
 
 struct YIN(BufferedProcessable,GetFloat64Featurable):
     """Monophonic Frequency ('F0') Detection using the YIN algorithm (FFT-based, O(N log N) version)."""
@@ -462,6 +469,22 @@ struct SpectralSpread(FFTProcessable, GetFloat64Featurable):
 
     @staticmethod
     def from_mags(mags: List[Float64], sample_rate: Float64, min_freq: Float64 = 20, max_freq: Float64 = 20000, log_freq: Bool = False, power_mag: Bool = False) -> Float64:
+        """Compute the spectral spread for the given magnitudes of an FFT frame.
+
+        This static method is useful when there is an FFT already computed, perhaps as
+        part of a custom struct that implements the [FFTProcessable](FFTProcess.md/#trait-fftprocessable) trait.
+
+        Args:
+            mags: The input magnitudes as a List of Float64.
+            sample_rate: The sample rate of the audio signal.
+            min_freq: The minimum frequency to consider when computing the spectral spread.
+            max_freq: The maximum frequency to consider when computing the spectral spread.
+            log_freq: Whether to use log-frequency (MIDI) bins.
+            power_mag: Whether to use power magnitudes (mags^2) instead of linear magnitudes when computing the spread.
+
+        Returns:
+            Float64. The spectral spread in Hz, or in semitones if log_freq is True.
+        """
         var amp = List[Float64]()
         var freqs = List[Float64]()
         var amp_sum: Float64 = 0.0
@@ -573,6 +596,22 @@ struct SpectralSkewness(FFTProcessable, GetFloat64Featurable):
 
     @staticmethod
     def from_mags(mags: List[Float64], sample_rate: Float64, min_freq: Float64 = 20, max_freq: Float64 = 20000, log_freq: Bool = False, power_mag: Bool = False) -> Float64:
+        """Compute the spectral skewness for the given magnitudes of an FFT frame.
+
+        This static method is useful when there is an FFT already computed, perhaps as
+        part of a custom struct that implements the [FFTProcessable](FFTProcess.md/#trait-fftprocessable) trait.
+
+        Args:
+            mags: The input magnitudes as a List of Float64.
+            sample_rate: The sample rate of the audio signal.
+            min_freq: The minimum frequency to consider when computing the spectral skewness.
+            max_freq: The maximum frequency to consider when computing the spectral skewness.
+            log_freq: Whether to use log-frequency (MIDI) bins.
+            power_mag: Whether to use power magnitudes (mags^2) instead of linear magnitudes when computing the skewness.
+
+        Returns:
+            Float64. The spectral skewness value.
+        """
         var amp = List[Float64]()
         var freqs = List[Float64]()
         var amp_sum: Float64 = 0.0
@@ -695,6 +734,22 @@ struct SpectralKurtosis(FFTProcessable, GetFloat64Featurable):
 
     @staticmethod
     def from_mags(mags: List[Float64], sample_rate: Float64, min_freq: Float64 = 20, max_freq: Float64 = 20000, log_freq: Bool = False, power_mag: Bool = False) -> Float64:
+        """Compute the spectral kurtosis for the given magnitudes of an FFT frame.
+
+        This static method is useful when there is an FFT already computed, perhaps as
+        part of a custom struct that implements the [FFTProcessable](FFTProcess.md/#trait-fftprocessable) trait.
+
+        Args:
+            mags: The input magnitudes as a List of Float64.
+            sample_rate: The sample rate of the audio signal.
+            min_freq: The minimum frequency to consider when computing the spectral kurtosis.
+            max_freq: The maximum frequency to consider when computing the spectral kurtosis.
+            log_freq: Whether to use log-frequency (MIDI) bins.
+            power_mag: Whether to use power magnitudes (mags^2) instead of linear magnitudes when computing the kurtosis.
+
+        Returns:
+            Float64. The spectral kurtosis value.
+        """
         var amp = List[Float64]()
         var freqs = List[Float64]()
         var amp_sum: Float64 = 0.0
@@ -837,6 +892,23 @@ struct SpectralRolloff(FFTProcessable, GetFloat64Featurable):
         log_freq: Bool = False,
         power_mag: Bool = False,
     ) -> Float64:
+        """Compute the spectral rolloff for the given magnitudes of an FFT frame.
+
+        This static method is useful when there is an FFT already computed, perhaps as
+        part of a custom struct that implements the [FFTProcessable](FFTProcess.md/#trait-fftprocessable) trait.
+
+        Args:
+            mags: The input magnitudes as a List of Float64.
+            sample_rate: The sample rate of the audio signal.
+            min_freq: The minimum frequency to consider when computing the spectral rolloff.
+            max_freq: The maximum frequency to consider when computing the spectral rolloff.
+            rolloff_target: The percentage (0-100) of the total magnitude that should be below the rolloff frequency.
+            log_freq: Whether to use log-frequency (MIDI) bins.
+            power_mag: Whether to use power magnitudes (mags^2) instead of linear magnitudes when computing the rolloff.
+
+        Returns:
+            Float64. The rolloff frequency in Hz, or as a MIDI note number if log_freq is True.
+        """
         var amp = List[Float64]()
         var freqs = List[Float64]()
         var amp_sum: Float64 = 0.0
@@ -951,6 +1023,22 @@ struct SpectralFlatness(FFTProcessable, GetFloat64Featurable):
 
     @staticmethod
     def from_mags(mags: List[Float64], sample_rate: Float64, min_freq: Float64 = 20, max_freq: Float64 = 20000, log_freq: Bool = False, power_mag: Bool = False) -> Float64:
+        """Compute the spectral flatness for the given magnitudes of an FFT frame.
+
+        This static method is useful when there is an FFT already computed, perhaps as
+        part of a custom struct that implements the [FFTProcessable](FFTProcess.md/#trait-fftprocessable) trait.
+
+        Args:
+            mags: The input magnitudes as a List of Float64.
+            sample_rate: The sample rate of the audio signal.
+            min_freq: The minimum frequency to consider when computing the spectral flatness.
+            max_freq: The maximum frequency to consider when computing the spectral flatness.
+            log_freq: Whether to use log-frequency (MIDI) bins.
+            power_mag: Whether to use power magnitudes (mags^2) instead of linear magnitudes when computing the flatness.
+
+        Returns:
+            Float64. The spectral flatness in dB.
+        """
         var amp = List[Float64]()
         var amp_sum: Float64 = 0.0
         var max_amp: Float64 = 0.0
@@ -1057,6 +1145,22 @@ struct SpectralCrest(FFTProcessable, GetFloat64Featurable):
 
     @staticmethod
     def from_mags(mags: List[Float64], sample_rate: Float64, min_freq: Float64 = 20, max_freq: Float64 = 20000, log_freq: Bool = False, power_mag: Bool = False) -> Float64:
+        """Compute the spectral crest for the given magnitudes of an FFT frame.
+
+        This static method is useful when there is an FFT already computed, perhaps as
+        part of a custom struct that implements the [FFTProcessable](FFTProcess.md/#trait-fftprocessable) trait.
+
+        Args:
+            mags: The input magnitudes as a List of Float64.
+            sample_rate: The sample rate of the audio signal.
+            min_freq: The minimum frequency to consider when computing the spectral crest.
+            max_freq: The maximum frequency to consider when computing the spectral crest.
+            log_freq: Whether to use log-frequency (MIDI) bins.
+            power_mag: Whether to use power magnitudes (mags^2) instead of linear magnitudes when computing the crest.
+
+        Returns:
+            Float64. The spectral crest in dB.
+        """
         var amp = List[Float64]()
         var amp_sum: Float64 = 0.0
         var max_amp: Float64 = 0.0
@@ -1161,6 +1265,23 @@ struct RMS(BufferedProcessable, GetFloat64Featurable):
 
     @staticmethod
     def buf_analysis(buf: Buffer, chan: Int = 0, start_frame: Int = 0, var num_frames: Optional[Int] = None, window_size: Int = 1024, hop_size: Int = 512, padding: Padding = Padding.half_window) raises -> List[List[Float64]]:
+        """Compute the RMS for a given audio buffer.
+
+        Args:
+            buf: The input audio buffer.
+            chan: The channel index to analyze (default is 0).
+            start_frame: The starting frame index in the buffer (default is 0).
+            num_frames: The number of frames to analyze (default is None, which means analyze until the end of the buffer).
+            window_size: The size of the analysis window in samples.
+            hop_size: The hop size between windows in samples.
+            padding: The padding strategy to use for the analysis.
+
+        Returns:
+            A List of Lists of Float64 containing the RMS value for each analyzed frame.
+
+        Raises:
+            Error: If analysis fails.
+        """
         var rms = RMS()
         return MBufAnalysis.buffered_process(rms, buf, chan, start_frame, num_frames, window_size, hop_size, window_type=WindowType.none, padding=padding)
 
@@ -1379,6 +1500,27 @@ struct MelBands(FFTProcessable, GetFloat64Featurable):
 
     @staticmethod
     def buf_analysis(buf: Buffer, chan: Int = 0, start_frame: Int = 0, var num_frames: Optional[Int] = None, num_bands: Int = 40, min_freq: Float64 = 20.0, max_freq: Float64 = 20000.0, power: Float64 = 2.0, window_size: Int = 1024, hop_size: Int = 512, padding: Padding = Padding.half_window) raises -> List[List[Float64]]:
+        """Compute the mel bands for a given audio buffer.
+
+        Args:
+            buf: The input audio buffer.
+            chan: The channel index to analyze (default is 0).
+            start_frame: The starting frame index in the buffer (default is 0).
+            num_frames: The number of frames to analyze (default is None, which means analyze until the end of the buffer).
+            num_bands: The number of mel bands.
+            min_freq: The minimum frequency of the mel bands in Hz.
+            max_freq: The maximum frequency of the mel bands in Hz.
+            power: The power to which to raise the magnitude values before computing the mel bands.
+            window_size: The size of the analysis window in samples.
+            hop_size: The hop size between windows in samples.
+            padding: The padding strategy to use for the analysis.
+
+        Returns:
+            A List of Lists of Float64 containing the mel band values for each analyzed frame.
+
+        Raises:
+            Error: If analysis fails.
+        """
         var mb = MelBands(buf.sample_rate, num_bands, min_freq, max_freq, fft_size=window_size, power=power)
         return MBufAnalysis.fft_process(mb, buf, chan, start_frame, num_frames, window_size, hop_size, window_type=WindowType.hann, padding=padding)
 
@@ -1497,6 +1639,27 @@ struct MFCC(FFTProcessable, GetFloat64Featurable):
 
     @staticmethod
     def buf_analysis(buf: Buffer, chan: Int = 0, start_frame: Int = 0, var num_frames: Optional[Int] = None, num_coeffs: Int = 13, num_bands: Int = 40, min_freq: Float64 = 20.0, max_freq: Float64 = 20000.0, window_size: Int = 1024, hop_size: Int = 512, padding: Padding = Padding.half_window) raises -> List[List[Float64]]:
+        """Compute the MFCCs for a given audio buffer.
+
+        Args:
+            buf: The input audio buffer.
+            chan: The channel index to analyze (default is 0).
+            start_frame: The starting frame index in the buffer (default is 0).
+            num_frames: The number of frames to analyze (default is None, which means analyze until the end of the buffer).
+            num_coeffs: The number of cepstral coefficients to compute.
+            num_bands: The number of mel bands.
+            min_freq: The minimum frequency of the mel bands in Hz.
+            max_freq: The maximum frequency of the mel bands in Hz.
+            window_size: The size of the analysis window in samples.
+            hop_size: The hop size between windows in samples.
+            padding: The padding strategy to use for the analysis.
+
+        Returns:
+            A List of Lists of Float64 containing the cepstral coefficients for each analyzed frame.
+
+        Raises:
+            Error: If analysis fails.
+        """
         var mfcc = MFCC(buf.sample_rate, num_coeffs, num_bands, min_freq, max_freq, window_size)
         return MBufAnalysis.fft_process(mfcc, buf, chan, start_frame, num_frames, window_size, hop_size, window_type=WindowType.hann, padding=padding)
 
@@ -1508,6 +1671,12 @@ struct DCT(Movable,Copyable):
     var output_size: Int
 
     def __init__(out self, input_size: Int, output_size: Int):
+        """Initialize the DCT and compute its weights.
+
+        Args:
+            input_size: The number of values in the input.
+            output_size: The number of coefficients to compute.
+        """
         self.input_size = input_size
         self.output_size = output_size
         self.weights = List[List[Float64]](length=output_size, fill=List[Float64](length=input_size, fill=0.0))
@@ -1621,7 +1790,14 @@ struct SpectralFlux(FFTProcessable, GetFloat64Featurable):
         return self.flux
 
 trait GetBoolFeaturable:
-    def get_features(self) -> List[Bool]:...
+    """An analysis that returns its features as a list of Bools."""
+    def get_features(self) -> List[Bool]:
+        """Get the features from the most recent analysis frame.
+
+        Returns:
+            The current features.
+        """
+        ...
 
 struct TopNFreqs(FFTProcessable, GetFloat64Featurable):
     """An FFTProcessable that identifies the top N frequency peaks in each FFT frame and provides their frequencies and amplitudes as output.
@@ -1644,6 +1820,11 @@ struct TopNFreqs(FFTProcessable, GetFloat64Featurable):
     var output_peak_indices: List[Int]
     
     def get_features(self) -> List[Float64]:
+        """Get the current peaks as a flat list.
+
+        Returns:
+            The frequency (in Hz) and linear amplitude of each peak, alternating: [freq, amp, freq, amp, ...]. If there are fewer than `num_peaks` peaks, the rest are 0.0.
+        """
         var state = List[Float64]()
         for pair in self.freq_amp_pairs:
             state.append(pair[0]) # freq
@@ -1658,7 +1839,7 @@ struct TopNFreqs(FFTProcessable, GetFloat64Featurable):
         """
         return Pointer(to=self.freq_amp_pairs)
 
-    def __init__(out self, sample_rate: Float64, window_size: Int, num_peaks: Int = 5, sort_by_freq: Bool = True, thresh: Float64 = -30.0):
+    def __init__(out self, sample_rate: Float64, window_size: Int, num_peaks: Int = 5, sort_by_freq: Bool = False, thresh: Float64 = -30.0):
         """Initialize the TopNFreqs process.
 
         Args:
@@ -1678,9 +1859,20 @@ struct TopNFreqs(FFTProcessable, GetFloat64Featurable):
         self.output_peak_indices = List[Int](length=self.num_peaks, fill=0)
 
     def get_messages(mut self) -> None:
+        """Does nothing, as TopNFreqs has no messages to receive."""
         pass
 
     def next_frame(mut self, mut mags: List[MFloat[]], mut phases: List[MFloat[]]) -> None:
+        """Find the top peaks of an FFT frame, using quadratic interpolation to estimate their frequencies and amplitudes.
+
+        This function is to be used by FFTProcess if TopNFreqs is passed as the "process".
+
+        Nothing is returned. The peaks are stored internally and can be accessed with `.freq_amp_pairs` or `get_features`.
+
+        Args:
+            mags: The input magnitudes as a List of Float64.
+            phases: The input phases as a List of Float64.
+        """
         var n_valid_peaks = self.top_n_peaks.process(mags, self.num_peaks, self.output_peak_indices, self.thresh)
 
         var a_db: MFloat[4]
@@ -1704,14 +1896,13 @@ struct TopNFreqs(FFTProcessable, GetFloat64Featurable):
             self.sort_pairs_by_freq()
 
     def sort_pairs_by_freq(mut self):
-        # def cmp_fn(a: Tuple[Float64, Float64], b: Tuple[Float64, Float64]) capturing -> Bool:
-        #     if a[1] <= 0.0:
-        #         return False
-        #     if b[1] <= 0.0:
-        #         return True
-        #     return a[1] > b[1]
+        """Sort the stored freq, amp pairs by frequency, from lowest to highest. Empty pairs, which have an amplitude of 0, stay at the end."""
         def cmp_fn(a: Tuple[Float64, Float64], b: Tuple[Float64, Float64]) -> Bool:
-            return a[1] > b[1]
+            if a[1] <= 0.0:
+                return False
+            if b[1] <= 0.0:
+                return True
+            return a[0] < b[0]
 
         sort(self.freq_amp_pairs, cmp_fn)
 
@@ -1737,6 +1928,11 @@ struct Chroma(FFTProcessable, GetFloat64Featurable):
     var powered_mags: List[Float64]
 
     def get_features(self) -> List[Float64]:
+        """Get the current chroma values.
+
+        Returns:
+            One value for each chroma bin, as a List of Float64.
+        """
         return self.chroma.copy()
 
     def __init__(
@@ -1888,5 +2084,29 @@ struct Chroma(FFTProcessable, GetFloat64Featurable):
 
     @staticmethod
     def buf_analysis(buf: Buffer, chan: Int = 0, start_frame: Int = 0, var num_frames: Optional[Int] = None, n_chroma: Int = 12, tuning: Float64 = 0.0, norm: Float64 = inf[DType.float64](), power: Float64 = 2.0, ctroct: Float64 = 5.0, octwidth: Float64 = 2.0, base_c: Bool = True, fft_size: Int = 1024, hop_size: Int = 512, padding: Padding = Padding.half_window) raises -> List[List[Float64]]:
+        """Compute the chroma features for a given audio buffer.
+
+        Args:
+            buf: The input audio buffer.
+            chan: The channel index to analyze (default is 0).
+            start_frame: The starting frame index in the buffer (default is 0).
+            num_frames: The number of frames to analyze (default is None, which means analyze until the end of the buffer).
+            n_chroma: The number of chroma bins (divisions per octave).
+            tuning: The tuning deviation of the reference pitch as a fraction of a division per octave (when `n_chroma` = 12, these are semitones).
+            norm: The normalization to apply to the chroma values. If `inf` the largest absolute chroma becomes 1 and everything is normalized to that. If 1, the sum of the chroma values is 1. If 0, no normalization is applied.
+            power: The power to which to raise the magnitude values before computing the chroma.
+            ctroct: Center of the octave weighting, measured in octaves above A0 = 27.5 Hz.
+            octwidth: Width of the Gaussian octave weighting, in octaves. 0 disables the octave weighting.
+            base_c: Whether to use C as the base pitch (True) or A as the base pitch (False).
+            fft_size: The size of the analysis window in samples.
+            hop_size: The hop size between windows in samples.
+            padding: The padding strategy to use for the analysis.
+
+        Returns:
+            A List of Lists of Float64 containing the chroma values for each analyzed frame.
+
+        Raises:
+            Error: If analysis fails.
+        """
         var chroma_proc = Chroma(buf.sample_rate, fft_size, n_chroma=n_chroma, tuning=tuning, norm=norm, power=power, ctroct=ctroct, octwidth=octwidth, base_c=base_c)
         return MBufAnalysis.fft_process(chroma_proc, buf, chan, start_frame, num_frames, fft_size, hop_size, window_type=WindowType.hann, padding=padding)

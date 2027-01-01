@@ -1,0 +1,35 @@
+
+###################### Imports go here ##########################
+
+import py5
+
+###################### Your Application ##########################
+
+midi_task = None
+# Where the MMMAudio instance is stored, you can change this name if desired but it must be changed in the restart_audio() function as well.
+mmm_instance : MMMAudio
+
+def settings():
+    py5.size(500, 500)
+    pass
+
+def setup():
+    py5.background(150, 150, 150)
+    pass
+
+def draw():
+    global mmm_instance
+   
+
+def exiting():
+    # What your application does on close.
+
+
+# OSC handling here, see the OSCExample example
+def osc_callback(client_address, key, *args):
+        print(f"From:  {{client_address}} | key: {{key}} | Args:  {{args}}")
+
+# Midi handling here, see the MidiKeyboard example
+def midi_callback(msg, timestamp, data=None):
+    parsed = midi.MidiMessage.parse(msg)
+

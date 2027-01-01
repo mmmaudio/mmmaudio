@@ -11,6 +11,10 @@ from std.origin import MutUntrackedOrigin
 from std.os import abort
 
 struct Environment(Movable, Copyable):
+    """The state that is shared by everything in the audio graph: the audio settings, the current input samples, the mouse position, the position in the audio block, the message queues, and the lookup tables for oscillators, windows and sinc interpolation.
+
+    It is created by the audio engine. Users should access it through the functions of [MMMWorld](MMMWorld.md#struct-mmmworld).
+    """
     var block_size: Int
     var num_in_chans: Int
     var num_out_chans: Int
@@ -29,9 +33,18 @@ struct Environment(Movable, Copyable):
     var osc_buffers: OscBuffers
     var windows: Windows
     var messenger_manager: MessengerManager
+    var out_messenger_manager: MessengerManager
     var sinc_interpolator: SincInterpolator[4, 14]
+    var sinc_interpolator16: SincInterpolator[8, 15]
 
     def __init__(out self, block_size: Int = 64, num_in_chans: Int = 2, num_out_chans: Int = 2):
+        """Initialize the Environment and compute its lookup tables.
+
+        Args:
+            block_size: The number of samples in an audio block.
+            num_in_chans: The number of audio input channels.
+            num_out_chans: The number of audio output channels.
+        """
         self.block_size = block_size
         self.num_in_chans = num_in_chans
         self.num_out_chans = num_out_chans
@@ -50,7 +63,9 @@ struct Environment(Movable, Copyable):
         self.osc_buffers = OscBuffers()
         self.windows = Windows()
         self.sinc_interpolator = SincInterpolator[4, 14]()
+        self.sinc_interpolator16 = SincInterpolator[8, 15]()
         self.messenger_manager = MessengerManager()
+        self.out_messenger_manager = MessengerManager()
 
 struct MMMWorld(Movable, Copyable, WorldIsMessagable):
     """The MMMWorld struct holds global audio processing parameters and state.
@@ -77,6 +92,14 @@ struct MMMWorld(Movable, Copyable, WorldIsMessagable):
         """
         return self.environment_ptr.value()[].sinc_interpolator
 
+    def sinc_interpolator16(self) -> ref[self.environment_ptr.value()[].sinc_interpolator16] SincInterpolator[8, 15]:
+        """Returns a reference to the 16-tap SincInterpolator used by `Interp.sinc16`.
+
+        Returns:
+            A reference to the 16-tap SincInterpolator struct.
+        """
+        return self.environment_ptr.value()[].sinc_interpolator16
+
     def osc_buffers(self) -> ref[self.environment_ptr.value()[].osc_buffers] OscBuffers:
         """Returns a reference to the OscBuffers struct for accessing oscillator buffers.
 
@@ -92,6 +115,14 @@ struct MMMWorld(Movable, Copyable, WorldIsMessagable):
             A reference to the MessengerManager struct.
         """
         return self.environment_ptr.value()[].messenger_manager
+
+    def out_messenger_manager(self) -> ref[self.environment_ptr.value()[].out_messenger_manager] MessengerManager:
+        """Returns a reference to the MessengerManager struct for sending messages.
+
+        Returns:
+            A reference to the MessengerManager struct.
+        """
+        return self.environment_ptr.value()[].out_messenger_manager
 
     def __init__(out self, sample_rate: Float64,
         environment_ptr: Optional[Pointer[mut=True, Environment, MutUntrackedOrigin]] = None,
@@ -154,6 +185,19 @@ struct MMMWorld(Movable, Copyable, WorldIsMessagable):
         return MutPointer[MessengerManager, MutUntrackedOrigin](
             unsafe_from_address=Int(Pointer(to=self.environment_ptr.value()[].messenger_manager))
         )
+
+    def out_messenger_manager_ptr(self) -> MutPointer[MessengerManager, MutUntrackedOrigin]:
+        """A pointer to the Environment's MessengerManager, for `Messenger` (see `WorldIsMessagable`).
+
+        Returns:
+            A pointer to the MessengerManager.
+        """
+        if not self.environment_ptr:
+            abort("MMMWorld has no Environment, so a Messenger can't be created from it.")
+        return MutPointer[MessengerManager, MutUntrackedOrigin](
+            unsafe_from_address=Int(Pointer(to=self.environment_ptr.value()[].out_messenger_manager))
+        )
+
 
     def top_of_block_ptr(self) -> MutPointer[Bool, MutUntrackedOrigin]:
         """A pointer to the Environment's top-of-block flag, for `Messenger` (see `WorldIsMessagable`).
@@ -302,7 +346,8 @@ struct Interp(Equatable, ImplicitlyCopyable):
     | Interp.quad        |                                             |
     | Interp.cubic       |                                             |
     | Interp.lagrange4   |                                             |
-    | Interp.sinc        | Should only be used with oscillators        |
+    | Interp.sinc        | 8-tap sinc |
+    | Interp.sinc16      | 16-tap sinc. More accurate than `Interp.sinc` when reading at or near normal speed, such as Buffer playback, at about 40% more CPU. No better for oscillators, which read their wavetables much faster |
     
     """
     var _value: Int
@@ -313,6 +358,7 @@ struct Interp(Equatable, ImplicitlyCopyable):
     comptime cubic = Interp(3)
     comptime lagrange4 = Interp(4)
     comptime sinc = Interp(5)
+    comptime sinc16 = Interp(6)
 
     @doc_hidden
     def __eq__(self, other: Self) -> Bool:
@@ -321,6 +367,14 @@ struct Interp(Equatable, ImplicitlyCopyable):
     @doc_hidden
     def __ne__(self, other: Self) -> Bool:
         return not (self == other)
+
+    def is_sinc(self) -> Bool:
+        """Whether this is one of the sinc interpolation types, which need the previous read position.
+
+        Returns:
+            True for `Interp.sinc` and `Interp.sinc16`.
+        """
+        return self == Interp.sinc or self == Interp.sinc16
 
 @fieldwise_init
 struct WindowType(Equatable, ImplicitlyCopyable):
@@ -401,6 +455,10 @@ struct OscType(Equatable, ImplicitlyCopyable, Intable):
 
 @fieldwise_init
 struct TimesOversampling(Equatable, ImplicitlyCopyable):
+    """The amount of oversampling used by a struct, passed as a parameter.
+
+    Use one of the predefined values: `TimesOversampling.none` (no oversampling), `x2`, `x4`, `x8` or `x16`.
+    """
     var times: Int
 
     comptime none = TimesOversampling(1)

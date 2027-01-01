@@ -8,7 +8,7 @@ from mmm_audio.ML.MBufAnalysisBridge import MBufAnalysis
 from std.complex import *
 import std.math as Math
 from std.sys import size_of, simd_width_of
-from std.random import random_float64
+from mmm_audio.Noise import SIMDRand
 
 @doc_hidden
 def log2_int(n: Int) -> Int:
@@ -578,6 +578,7 @@ struct RTPGHI(Copyable, Movable):
     var heap: MaxHeap
     
     var frame_count: Int
+    var rng: SIMDRand[]
 
     def __init__(out self, fft_size: Int, hop_size: Int):
         """Initialize RTPGHI with FFT size and hop size.
@@ -589,6 +590,7 @@ struct RTPGHI(Copyable, Movable):
         self.fft_size = fft_size
         self.hop_size = hop_size
         self.bins = fft_size // 2 + 1
+        self.rng = SIMDRand()
         
         # Gamma for Hann window (from paper Table 1)
         # gamma = C_g * len(g)^2 where C_g = 0.25645 for Hann
@@ -724,7 +726,7 @@ struct RTPGHI(Copyable, Movable):
             if needs_processing:
                 num_todo += 1
             # Initialize with random phase for bins below tolerance
-            self.phase_estimate[i] = random_float64(-Math.pi, Math.pi)
+            self.phase_estimate[i] = self.rng.range(-Math.pi, Math.pi)
         
         # Initialize heap with bins from frame n-2 (previous reconstructed frame)
         self.heap.clear()

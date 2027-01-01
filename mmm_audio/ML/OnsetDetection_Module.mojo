@@ -55,6 +55,11 @@ struct OnsetMetric(Equatable, ImplicitlyCopyable, Writable):
             return OnsetMetric.complex_domain
 
     def write_to(self, mut writer: Some[Writer]):
+        """Write the name of the metric, so that it can be printed.
+
+        Args:
+            writer: The writer to write to.
+        """
         if self._value == OnsetMetric.energy._value:
             writer.write("OnsetMetric: energy")
         elif self._value == OnsetMetric.high_frequency_content._value:
@@ -367,6 +372,9 @@ struct OnsetDetectionFeature(FFTProcessable, GetFloat64Featurable):
         self.filter_size = filter_size
         self.frame_delta = max(frame_delta, 0)
         self.filter = MedianFilter(max(filter_size, 3))
+        # start with silence, like FluCoMa, so that an onset in the first frame isn't cancelled out
+        for _ in range(self.filter.size):
+            _ = self.filter.process_sample(0.0)
         var num_bins = (self.window_size // 2) + 1
         self.frame_history_mags = List[List[Float64]]()
         self.frame_history_phases = List[List[Float64]]()
@@ -444,7 +452,7 @@ struct OnsetDetectionFeature(FFTProcessable, GetFloat64Featurable):
             buf: Source audio buffer.
             chan: Source channel to analyze.
             start_frame: First frame in the source buffer.
-            num_frames: Number of source frames to analyze. A negative value analyzes to the end of the buffer.
+            num_frames: Number of source frames to analyze. None (the default) or a negative value analyzes to the end of the buffer.
             metric: Onset metric to calculate.
             window_size: Analysis window size in samples.
             hop_size: Number of samples between analysis frames.
@@ -457,10 +465,10 @@ struct OnsetDetectionFeature(FFTProcessable, GetFloat64Featurable):
         Raises:
             Error: If onset analysis or buffered processing fails.
         """
-        if num_frames is None:
+        if num_frames is None or num_frames.value() < 0:
             num_frames = buf.num_frames - start_frame
         var odf = OnsetDetectionFeature(metric=metric, window_size=window_size, filter_size=filter_size, frame_delta=frame_delta)
-        return MBufAnalysis.fft_process(odf, buf, chan, start_frame, num_frames, window_size, hop_size)
+        return MBufAnalysis.fft_process(odf, buf, chan, start_frame, num_frames, window_size, hop_size, window_type=WindowType.hann)
 
 struct OnsetDetection(Movable, Copyable):
     """Detect spectral onsets in a time series of audio samples.
@@ -578,7 +586,7 @@ struct OnsetDetection(Movable, Copyable):
             buf: Source audio buffer.
             chan: Source channel to analyze.
             start_frame: First frame in the source buffer.
-            num_frames: Number of source frames to analyze. A negative value analyzes to the end of the buffer.
+            num_frames: Number of source frames to analyze. None (the default) or a negative value analyzes to the end of the buffer.
             metric: The onset metric to calculate.
             threshold: Threshold crossing required to emit an onset.
             min_slice_len: Minimum time duration (in seconds) between onsets.
@@ -589,7 +597,7 @@ struct OnsetDetection(Movable, Copyable):
 
         Returns:
             A List of Int sample indices where onsets were detected.        """
-        if num_frames is None:
+        if num_frames is None or num_frames.value() < 0:
             num_frames = buf.num_frames - start_frame
         var end_frame = min(start_frame + num_frames.value(), buf.num_frames)
 

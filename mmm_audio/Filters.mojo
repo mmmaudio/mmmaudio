@@ -103,9 +103,21 @@ struct Lags[num_lags: Int](Movable, Copyable):
     var lags : List[Lag[Self.simd_width]]
 
     def __init__(out self, world: World, lag_time: Float64 = 0.1):
+        """Initialize the Lags with the sample rate of the world.
+
+        Args:
+            world: Pointer to the MMMWorld instance.
+            lag_time: The lag time in seconds for all lags.
+        """
         self.lags = [Lag[Self.simd_width](world, lag_time) for _ in range(Self.num_simd)]
 
     def __init__(out self, sr: Float64, lag_time: Float64 = 0.1):
+        """Initialize the Lags with a specific sample rate. Use this if the lags aren't processed once per audio sample.
+
+        Args:
+            sr: The number of times per second the lags are processed.
+            lag_time: The lag time in seconds for all lags.
+        """
         self.lags = [Lag[Self.simd_width](sr, lag_time) for _ in range(Self.num_simd)]
 
     def next(mut self, vals: Span[MFloat[1], _]):
@@ -138,11 +150,25 @@ struct Lags[num_lags: Int](Movable, Copyable):
             self.lags[i].set_lag_time(lag)
 
     def __getitem__(self, idx: Int) -> Float64:
+        """Get the current output of one of the lags.
+
+        Args:
+            idx: The index of the lag.
+
+        Returns:
+            The lagged value.
+        """
         var simd_index = idx // Self.simd_width
         var lane_index = idx % Self.simd_width
         return self.lags[simd_index].lagged[lane_index]
 
     def __setitem__(mut self, idx: Int, value: Float64):
+        """Set the input of one of the lags. It is used the next time `next()` is called with no arguments.
+
+        Args:
+            idx: The index of the lag.
+            value: The new input value.
+        """
         var simd_index = idx // Self.simd_width
         var lane_index = idx % Self.simd_width
         self.lags[simd_index].input[lane_index] = value
@@ -248,6 +274,13 @@ struct LagsUD[num_lags: Int](Movable, Copyable):
     var lags : List[LagUD[Self.simd_width]]
 
     def __init__(out self, world: World, lag_up: Float64 = 0.1, lag_down: Float64 = 0.1):
+        """Initialize the LagsUD.
+
+        Args:
+            world: Pointer to the MMMWorld instance.
+            lag_up: The lag time in seconds for rising values.
+            lag_down: The lag time in seconds for falling values.
+        """
         self.lags = [LagUD[Self.simd_width](world, lag_up, lag_down) for _ in range(Self.num_simd)]
 
     def next(mut self, vals: Span[MFloat[1], _]):
@@ -281,11 +314,25 @@ struct LagsUD[num_lags: Int](Movable, Copyable):
             self.lags[i].set_lag_times(lag_up, lag_down)
 
     def __getitem__(self, idx: Int) -> Float64:
+        """Get the current output of one of the lags.
+
+        Args:
+            idx: The index of the lag.
+
+        Returns:
+            The lagged value.
+        """
         var simd_index = idx // Self.simd_width
         var lane_index = idx % Self.simd_width
         return self.lags[simd_index].lagged[lane_index]
 
     def __setitem__(mut self, idx: Int, value: Float64):
+        """Set the input of one of the lags. It is used the next time `next()` is called with no arguments.
+
+        Args:
+            idx: The index of the lag.
+            value: The new input value.
+        """
         var simd_index = idx // Self.simd_width
         var lane_index = idx % Self.simd_width
         self.lags[simd_index].input[lane_index] = value
@@ -732,10 +779,10 @@ struct OnePole[num_chans: SIMDLength = 1](Movable, Copyable, PolyReset):
 
 @doc_hidden
 def _time_to_coef[num_chans: SIMDLength](time_s: MFloat[num_chans], sample_rate: MFloat[num_chans]) -> MFloat[num_chans]:
+    # The weight of the previous output, as OnePole.next expects. The output gets within 20 dB (90%) of a new
+    # level in time_s, as in SuperCollider's Amplitude. A time of 0 follows the input immediately.
     var mask0 = time_s.le(0.0)
-    var val = 1.0 / (time_s * sample_rate)
-    var mask = val.lt(1.0)
-    return mask0.select(1.0, mask.select(val, 1.0))
+    return mask0.select(0.0, exp(-2.302585092994046 / (time_s * sample_rate)))  # log(0.1)
 
 struct Amplitude[num_chans: SIMDLength](Movable, Copyable):
     """An amplitude tracker that smooths the absolute value of an input signal over time based on specified attack and release times.
@@ -751,6 +798,13 @@ struct Amplitude[num_chans: SIMDLength](Movable, Copyable):
     var world: World
 
     def __init__(out self, world: World, attack_time: MFloat[Self.num_chans] = 0.1, release_time: MFloat[Self.num_chans] = 0.1):
+        """Initialize the Amplitude tracker.
+
+        Args:
+            world: Pointer to the MMMWorld instance.
+            attack_time: The time in seconds the tracker takes to get within 20 dB (90%) of a rising amplitude. 0 follows it immediately.
+            release_time: The time in seconds the tracker takes to get within 20 dB (90%) of a falling amplitude. 0 follows it immediately.
+        """
         self.world = world
         self.one_pole = OnePole[Self.num_chans](world)
         self.last_val = MFloat[Self.num_chans](0.0)
@@ -762,8 +816,8 @@ struct Amplitude[num_chans: SIMDLength](Movable, Copyable):
         """Adjust the attack and release time of the Amplitude tracker.
 
         Args:
-            attack_time: Attack time of the Amplitude function.
-            release_time: Release time of the Amplitude function.
+            attack_time: Attack time in seconds, as described in `__init__`.
+            release_time: Release time in seconds, as described in `__init__`.
         """
         
         self.coef_att = _time_to_coef(attack_time, self.world[].sample_rate)
@@ -996,11 +1050,11 @@ struct VAMoogLadder[num_chans: SIMDLength = 1, ov_samp: TimesOversampling = Time
     Implementation based on the Virtual Analog design by Vadim Zavalishin in 
     "The Art of VA Filter Design"
 
-    This implementation supports 4-pole lowpass filtering with optional [oversampler](Downsampler.md).
+    This implementation supports 4-pole lowpass filtering with optional [oversampler](Oversampling.md).
 
     Parameters:
         num_chans: Number of channels to process in parallel.
-        ov_samp: An [oversampler](MMMWorld.md#struct-timesoversampler) struct to indicate times oversampler.
+        ov_samp: A [TimesOversampling](MMMWorld.md#struct-timesoversampling) struct to indicate times oversampling.
     """
     var nyquist: Float64
     var step_val: Float64
@@ -1397,9 +1451,21 @@ struct Biquad[num_chans: SIMDLength = 1](Movable, Copyable, PolyReset):
     # Transposed Direct Form II state
     var s1: MFloat[Self.num_chans]
     var s2: MFloat[Self.num_chans]
-    var nyquist: Float64
+    var nyquist99: Float64
 
     var sample_rate: Float64
+
+    # Coefficient cache: recomputed only when type, frequency, q or gain change
+    var b0: MFloat[Self.num_chans]
+    var b1: MFloat[Self.num_chans]
+    var b2: MFloat[Self.num_chans]
+    var a1: MFloat[Self.num_chans]
+    var a2: MFloat[Self.num_chans]
+    var last_freq: MFloat[Self.num_chans]
+    var last_q: MFloat[Self.num_chans]
+    var last_gain: MFloat[Self.num_chans]
+    var last_type: Int
+
     
     def __init__(out self, world: World):
         """Initialize the Biquad.
@@ -1410,7 +1476,16 @@ struct Biquad[num_chans: SIMDLength = 1](Movable, Copyable, PolyReset):
         self.s1 = MFloat[Self.num_chans](0.0)
         self.s2 = MFloat[Self.num_chans](0.0)
         self.sample_rate = world[].sample_rate
-        self.nyquist = world[].sample_rate * 0.5
+        self.nyquist99 = world[].sample_rate * 0.5 * 0.99
+        self.b0 = MFloat[Self.num_chans](0.0)
+        self.b1 = MFloat[Self.num_chans](0.0)
+        self.b2 = MFloat[Self.num_chans](0.0)
+        self.a1 = MFloat[Self.num_chans](0.0)
+        self.a2 = MFloat[Self.num_chans](0.0)
+        self.last_freq = MFloat[Self.num_chans](0.0)
+        self.last_q = MFloat[Self.num_chans](0.0)
+        self.last_gain = MFloat[Self.num_chans](0.0)
+        self.last_type = -1  # forces a computation on the first sample
 
     def reset(mut self):
         """Clears any leftover internal state so the filter starts clean after interruptions or discontinuities in the audio stream.""" 
@@ -1556,18 +1631,28 @@ struct Biquad[num_chans: SIMDLength = 1](Movable, Copyable, PolyReset):
         Returns:
             The next sample of the filtered output.
         """
-        var f2 = clip(frequency, 0.0, self.nyquist)
-        var q2 = max(q, 1e-6)
-        var coefs = self._compute_coefficients[filter_type](f2, q2, gain_db)
-        var b0 = coefs[0]
-        var b1 = coefs[1]
-        var b2 = coefs[2]
-        var a1 = coefs[3]
-        var a2 = coefs[4]
+        if (
+            self.last_type != filter_type._value
+            or frequency.ne(self.last_freq).reduce_or()
+            or q.ne(self.last_q).reduce_or()
+            or gain_db.ne(self.last_gain).reduce_or()
+        ):
+            self.last_type = filter_type._value
+            self.last_freq = frequency
+            self.last_q = q
+            self.last_gain = gain_db
+            var f2 = clip(frequency, 1.0, self.nyquist99)
+            var q2 = max(q, 1e-6)
+            var coefs = self._compute_coefficients[filter_type](f2, q2, gain_db)
+            self.b0 = coefs[0]
+            self.b1 = coefs[1]
+            self.b2 = coefs[2]
+            self.a1 = coefs[3]
+            self.a2 = coefs[4]
 
-        var y = sanitize(b0 * input + self.s1)
-        self.s1 = sanitize(b1 * input - a1 * y + self.s2)
-        self.s2 = sanitize(b2 * input - a2 * y)
+        var y = sanitize(self.b0 * input + self.s1)
+        self.s1 = sanitize(self.b1 * input - self.a1 * y + self.s2)
+        self.s2 = sanitize(self.b2 * input - self.a2 * y)
         return y
     
     @always_inline
@@ -1748,6 +1833,11 @@ struct MedianFilter(Movable, Copyable, PolyReset):
     var filled_count: Int
 
     def __init__(out self, size: Int = 5):
+        """Initialize the MedianFilter.
+
+        Args:
+            size: The number of samples in the window. Even sizes are increased by 1, and sizes below 1 become 1.
+        """
         self.size = size
         if self.size < 1:
             self.size = 1
@@ -1759,6 +1849,14 @@ struct MedianFilter(Movable, Copyable, PolyReset):
         self.filled_count = 0
 
     def process_sample(mut self, value: Float64) -> Float64:
+        """Add a sample to the window and compute the median.
+
+        Args:
+            value: The next input sample.
+
+        Returns:
+            The median of the last `size` samples, or of all of the samples so far if there have been fewer.
+        """
         self.buffer[self.index] = value
         self.index = (self.index + 1) % self.size
         if self.filled_count < self.size:

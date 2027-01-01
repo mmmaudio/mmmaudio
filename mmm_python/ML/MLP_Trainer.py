@@ -21,8 +21,8 @@ namespace matches `mlp_namespace`. See `examples/ML_examples/MLP_Synth.py` for a
 """
 
 from mmm_python import *
-from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QLineEdit, QSpinBox
+from PySide6.QtCore import QTimer, Qt
+from PySide6.QtWidgets import QLineEdit, QSpinBox, QScrollArea, QFrame
 import json
 
 
@@ -106,13 +106,17 @@ class MLPTrainingGUI():
         self.layouts = []
         self.settings = [0.0 for _ in range(self.out_size)]
         
-        self.layouts.append(QVBoxLayout())
+        # the output faders live in their own widget, so they can be moved into a scroll area
+        # if the window would be taller than the screen (see _fit_to_screen)
+        self.fader_widget = QWidget()
+        self.layouts.append(QVBoxLayout(self.fader_widget))
         self.layouts[0].setSpacing(0)
+        self.layouts[0].setContentsMargins(0, 0, 0, 0)
         
         self.layouts.append(QVBoxLayout())
         self.layouts[1].setSpacing(0)
         
-        main_layout.addLayout(self.layouts[0])
+        main_layout.addWidget(self.fader_widget)
         main_layout.addLayout(self.layouts[1])
         
         for i in range(self.out_size):
@@ -237,6 +241,7 @@ class MLPTrainingGUI():
 
         self.window.closeEvent = self.on_close
         self.window.setLayout(main_layout)
+        self._fit_to_screen(main_layout)
         self.window.show()
         self.window.raise_()
 
@@ -244,6 +249,31 @@ class MLPTrainingGUI():
         self.timer = QTimer()
         self.timer.timeout.connect(self._process)
         self.timer.start(50)  # Process events every 50ms
+
+    def _fit_to_screen(self, main_layout):
+        """If the window would be taller than the screen, put the output faders in a scroll area."""
+        screen = self.window.screen() or self.app.primaryScreen()
+        if screen is None:
+            return
+        available = screen.availableGeometry().height()
+        if self.window.sizeHint().height() <= available:
+            return
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOn)
+        # wide enough for the faders plus the scrollbar, so nothing is clipped sideways
+        scroll.setMinimumWidth(self.fader_widget.sizeHint().width()
+                               + scroll.verticalScrollBar().sizeHint().width())
+
+        main_layout.replaceWidget(self.fader_widget, scroll)
+        scroll.setWidget(self.fader_widget)
+        self.fader_scroll = scroll
+
+        # fill the screen's height, leaving some room for the title bar
+        self.window.resize(self.window.sizeHint().width(), available - 40)
 
     def add_handle(self, name, num: int, default: float, layout_index: int):
         """Add an output slider that writes to `settings` and sends it to the synth.

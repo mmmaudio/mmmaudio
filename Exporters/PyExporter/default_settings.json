@@ -1,0 +1,7 @@
+{
+    "midi_in": 0,
+    "in_device": "default",
+    "out_device": "default",
+    "blocksize": 256,
+    "osc_port": 5005
+}   

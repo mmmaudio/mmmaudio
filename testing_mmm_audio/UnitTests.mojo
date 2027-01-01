@@ -1,10 +1,37 @@
 from mmm_audio import *
 from std.testing import assert_equal, assert_almost_equal, assert_true, assert_false
 from std.testing import TestSuite
-from std.math import inf, nan
+from std.math import inf, nan, sin, pi
 from std.pathlib import Path
 from std.random import random_float64, random_ui64
 from std.memory.alloc import unsafe_alloc
+
+def test_8bit_wav_samples() raises:
+    # 8-bit WAV samples are unsigned, with silence at 128
+    var data: List[UInt8] = [0, 64, 128, 192, 255]
+    var expected = [-1.0, -0.5, 0.0, 0.5, 127.0 / 128.0]
+    for i in range(len(data)):
+        assert_almost_equal(get_sample(data, i, 8, True, False), expected[i], "8-bit sample " + String(i))
+
+def test_TopNFreqs_sorting() raises:
+    # three peaks, whose order by amplitude is different from their order by frequency
+    var mags = List[Float64](length=513, fill=0.001)
+    mags[50] = 200.0
+    mags[100] = 50.0
+    mags[200] = 100.0
+    var phases = List[Float64](length=513, fill=0.0)
+
+    # 5 peaks are asked for, so the last 2 pairs are empty
+    var by_freq = TopNFreqs(48000.0, 1024, num_peaks=5, sort_by_freq=True)
+    by_freq.next_frame(mags, phases)
+    var by_amp = TopNFreqs(48000.0, 1024, num_peaks=5, sort_by_freq=False)
+    by_amp.next_frame(mags, phases)
+
+    var freq_order = [50, 100, 200, 0, 0]
+    var amp_order = [50, 200, 100, 0, 0]
+    for i in range(5):
+        assert_almost_equal(by_freq.get_features()[i * 2], Float64(freq_order[i]) * 48000.0 / 1024.0, "sort_by_freq=True, pair " + String(i), atol=1e-6)
+        assert_almost_equal(by_amp.get_features()[i * 2], Float64(amp_order[i]) * 48000.0 / 1024.0, "sort_by_freq=False, pair " + String(i), atol=1e-6)
 
 def test_Changed() raises:
     # Test with Bool
@@ -893,6 +920,367 @@ def test_top_n_indices() raises:
     assert_equal(n_valid, 1, "Test: top_n_indices returned incorrect number of valid peaks")
     for i in range(n_valid):
         assert_equal(output[i], expected[i], "Test: top_n_indices function failed at index " + String(i))
+
+def test_sinc_interp() raises:
+    """Sinc interpolation (8 and 16 taps) has to read where it is asked to, at every read speed.
+
+    A slow sine read at fractional positions must match the exact value, and the band-limited
+    square wavetable must read 0 at the midpoint of its edges (phase 0 and 0.5), whatever the
+    slope. The kernel used to be centered one spacing late, which put a large offset on both.
+    sinc16 must also be more accurate than sinc on a sine read at normal speed.
+    """
+    var e = unsafe_alloc[Environment](1)
+    e.unsafe_write(Environment())
+    var w = unsafe_alloc[MMMWorld](1)
+    w.unsafe_write(MMMWorld(48000.0, e, False))
+
+    comptime N = 4096
+    var data = List[MFloat[1]]()
+    for i in range(N):
+        data.append(sin(2.0 * pi * Float64(i) / 256.0))
+    ref osc_bufs = w[].osc_buffers()
+
+    comptime for interp in [Interp.sinc, Interp.sinc16]:
+        var name = "sinc" if interp == Interp.sinc else "sinc16"
+        for slope in [0.0, 0.5, 2.5, 6.0, 20.0]:
+            for k in range(500):
+                var x = 300.0 + Float64(k) * 0.3779
+                var y = SpanInterpolator.read[1, interp, True, N - 1](w, Span(data), x, x - slope)[0]
+                assert_almost_equal(y, sin(2.0 * pi * x / 256.0), atol=0.005, msg=name + " misread a sine at slope " + String(slope))
+
+        for prev in [0.0, 0.0001, 0.001, 0.01]:
+            assert_almost_equal(osc_bufs.at_phase[OscType.square, interp](w, 0.0, -prev), 0.0, atol=1e-6, msg=name + " square not centered at phase 0")
+            assert_almost_equal(osc_bufs.at_phase[OscType.square, interp](w, 0.5, 0.5 - prev), 0.0, atol=1e-6, msg=name + " square not centered at phase 0.5")
+
+    # a sine at 0.1 cycles/sample, read at normal speed
+    var data2 = List[MFloat[1]]()
+    for i in range(N):
+        data2.append(sin(2.0 * pi * 0.1 * Float64(i)))
+    var err8 = 0.0
+    var err16 = 0.0
+    for k in range(1000):
+        var x = 300.0 + Float64(k) * 1.0001
+        var exact = sin(2.0 * pi * 0.1 * x)
+        err8 = max(err8, abs(SpanInterpolator.read[1, Interp.sinc, True, N - 1](w, Span(data2), x, x - 1.0001)[0] - exact))
+        err16 = max(err16, abs(SpanInterpolator.read[1, Interp.sinc16, True, N - 1](w, Span(data2), x, x - 1.0001)[0] - exact))
+    assert_true(err16 < err8, "sinc16 should be more accurate than sinc: " + String(err16) + " vs " + String(err8))
+
+def test_sinc_max_layer() raises:
+    """The top layer has to keep a non-zero step through the kernel table, whatever the ripples."""
+    assert_equal(SincInterpolator[4, 14]().max_layer, 11, "SincInterpolator[4, 14] max_layer")
+    assert_equal(SincInterpolator[8, 15]().max_layer, 11, "SincInterpolator[8, 15] max_layer")
+    assert_equal(SincInterpolator[8, 14]().max_layer, 10, "SincInterpolator[8, 14] max_layer")
+
+def test_sinc_no_fold_at_low_speed() raises:
+    """At 1x and slower, sinc reads every sample, so high frequencies are not folded down.
+
+    A 15 kHz sine (at 48 kHz) read at speeds of 0.5 to 1. The smallest layer spacing used to be
+    2, which folded everything above 12 kHz back down: this sine came out as a full-level 9 kHz
+    sine (an error of up to 2).
+    """
+    var e = unsafe_alloc[Environment](1)
+    e.unsafe_write(Environment())
+    var w = unsafe_alloc[MMMWorld](1)
+    w.unsafe_write(MMMWorld(48000.0, e, False))
+
+    comptime N = 4096
+    comptime cycles_per_sample = 15000.0 / 48000.0
+    var data = List[MFloat[1]]()
+    for i in range(N):
+        data.append(sin(2.0 * pi * cycles_per_sample * Float64(i)))
+    for slope in [0.5, 0.91875, 1.0]:
+        var err8 = 0.0
+        var err16 = 0.0
+        for k in range(1000):
+            var x = 300.0 + Float64(k) * slope + 0.37
+            var exact = sin(2.0 * pi * cycles_per_sample * x)
+            err8 = max(err8, abs(SpanInterpolator.read[1, Interp.sinc, True, N - 1](w, Span(data), x, x - slope)[0] - exact))
+            err16 = max(err16, abs(SpanInterpolator.read[1, Interp.sinc16, True, N - 1](w, Span(data), x, x - slope)[0] - exact))
+        assert_true(err8 < 0.05, "sinc misread a 15 kHz sine at slope " + String(slope) + ": " + String(err8))
+        assert_true(err16 < 0.005, "sinc16 misread a 15 kHz sine at slope " + String(slope) + ": " + String(err16))
+
+def test_sinc_non_power_of_two() raises:
+    """Sinc reads of a wrapped buffer whose length is not a multiple of the layer spacing.
+
+    One cycle of a sine in 1000 and 600 frames, read like a wavetable oscillator at 440 and
+    1760 Hz (spacings 16 to 64). The taps used to be snapped to the spacing grid after wrapping,
+    which left a short gap at the wrap point and an error of up to 0.2 there. It should now read
+    as accurately as a 1024-frame table.
+    """
+    var e = unsafe_alloc[Environment](1)
+    e.unsafe_write(Environment())
+    var w = unsafe_alloc[MMMWorld](1)
+    w.unsafe_write(MMMWorld(48000.0, e, False))
+
+    for L in [1000, 600, 1024]:
+        var data = List[MFloat[1]]()
+        for i in range(L):
+            data.append(sin(2.0 * pi * Float64(i) / Float64(L)))
+        for f0 in [440.0, 1760.0]:
+            var inc = f0 / 48000.0
+            var ph = 0.1234
+            for _ in range(4000):
+                var p = ph + inc
+                p = p - Float64(Int(p))
+                var y = SpanInterpolator.read[1, Interp.sinc, True, 0](w, Span(data), p * Float64(L), ph * Float64(L))[0]
+                assert_almost_equal(y, sin(2.0 * pi * p), atol=0.005, msg="sinc misread a " + String(L) + "-frame sine at " + String(f0) + " Hz, phase " + String(p))
+                var y16 = SpanInterpolator.read[1, Interp.sinc16, True, 0](w, Span(data), p * Float64(L), ph * Float64(L))[0]
+                assert_almost_equal(y16, sin(2.0 * pi * p), atol=0.005, msg="sinc16 misread a " + String(L) + "-frame sine at " + String(f0) + " Hz, phase " + String(p))
+                ph = p
+
+def test_next_vwt_channel_edges() raises:
+    """Osc.next_vwt must not read past the last channel of the wavetable buffer.
+
+    It crossfades between two neighbouring channels. With a 1-channel buffer, or with
+    osc_frac = 1, the second channel used to be one past the last: a Buffer hit a bounds
+    assert, and a SIMDBuffer read an undefined lane, which came out as NaN. Each case is
+    compared with a read that never touched the edge: the same waveform in a buffer of its own.
+    """
+    var e = unsafe_alloc[Environment](1)
+    e.unsafe_write(Environment())
+    var w = unsafe_alloc[MMMWorld](1)
+    w.unsafe_write(MMMWorld(48000.0, e, False))
+
+    comptime L = 2048
+    var b1 = Buffer.zeros(L, 1)       # channel 0 only
+    var b4 = Buffer.zeros(L, 4)       # channel c holds (c + 1) * sine
+    var b_last = Buffer.zeros(L, 1)   # channel 3 of b4 on its own
+    var sb1 = SIMDBuffer[1].zeros(L)
+    var sb4 = SIMDBuffer[4].zeros(L)
+    var sb_last = SIMDBuffer[1].zeros(L)
+    var b_ref = Buffer.zeros(L, 2)    # two identical channels: never reads past the end
+    for i in range(L):
+        var v = sin(2.0 * pi * Float64(i) / Float64(L))
+        b1.data[0][i] = v
+        b_ref.data[0][i] = v
+        b_ref.data[1][i] = v
+        for c in range(4):
+            b4.data[c][i] = Float64(c + 1) * v
+        b_last.data[0][i] = 4.0 * v
+        sb1.data[i] = MFloat[1](v)
+        sb4.data[i] = MFloat[4](v, 2.0 * v, 3.0 * v, 4.0 * v)
+        sb_last.data[i] = MFloat[1](4.0 * v)
+
+    # 1-channel buffers, at both ends of osc_frac and below 0
+    for osc_frac in [0.0, 1.0, -0.5]:
+        var o_ref = Osc[1, Interp.linear](w)
+        var o_b = Osc[1, Interp.linear](w)
+        var o_sb = Osc[1, Interp.linear](w)
+        for _ in range(500):
+            var r = o_ref.next_vwt(b_ref, 440.0, osc_frac=0.0)[0]
+            var y_b = o_b.next_vwt(b1, 440.0, osc_frac=osc_frac)[0]
+            var y_sb = o_sb.next_vwt(sb1, 440.0, osc_frac=osc_frac)[0]
+            assert_almost_equal(y_b, r, atol=1e-12, msg="1-channel Buffer next_vwt at osc_frac " + String(osc_frac))
+            assert_almost_equal(y_sb, r, atol=1e-12, msg="1-channel SIMDBuffer next_vwt at osc_frac " + String(osc_frac))
+
+    # 4-channel buffers at osc_frac = 1 read the last channel only
+    var o_last = Osc[1, Interp.linear](w)
+    var o_slast = Osc[1, Interp.linear](w)
+    var o_b4 = Osc[1, Interp.linear](w)
+    var o_sb4 = Osc[1, Interp.linear](w)
+    for _ in range(500):
+        var r = o_last.next_vwt(b_last, 440.0)[0]
+        var rs = o_slast.next_vwt(sb_last, 440.0)[0]
+        assert_almost_equal(o_b4.next_vwt(b4, 440.0, osc_frac=1.0)[0], r, atol=1e-12, msg="4-channel Buffer next_vwt at osc_frac 1")
+        assert_almost_equal(o_sb4.next_vwt(sb4, 440.0, osc_frac=1.0)[0], rs, atol=1e-12, msg="4-channel SIMDBuffer next_vwt at osc_frac 1")
+
+def test_amplitude() raises:
+    """Amplitude gets within 20 dB (90%) of a new level in its attack and release times."""
+    var w = unsafe_alloc[MMMWorld](1)
+    w.unsafe_write(MMMWorld(48000.0, None, False))
+
+    var amp = Amplitude[2](w, MFloat[2](0.1, 0.01), MFloat[2](0.2, 0.02))
+    var out = MFloat[2](0.0)
+    for i in range(48000):
+        out = amp.next(MFloat[2](-1.0, 1.0))  # the sign doesn't matter
+        if i == 479:
+            assert_almost_equal(out[1], 0.9, "Amplitude: 0.01 s attack", atol=1e-6)
+        elif i == 4799:
+            assert_almost_equal(out[0], 0.9, "Amplitude: 0.1 s attack", atol=1e-6)
+    assert_almost_equal(out, MFloat[2](1.0), "Amplitude: settled", atol=1e-6)
+    for i in range(9600):
+        out = amp.next(MFloat[2](0.0))
+        if i == 959:
+            assert_almost_equal(out[1], 0.1, "Amplitude: 0.02 s release", atol=1e-6)
+    assert_almost_equal(out[0], 0.1, "Amplitude: 0.2 s release", atol=1e-6)
+
+    # times of 0 follow the input immediately
+    var instant = Amplitude[1](w, 0.0, 0.0)
+    assert_equal(instant.next(0.5), 0.5, "Amplitude: attack of 0")
+    assert_equal(instant.next(-0.25), 0.25, "Amplitude: release of 0")
+
+def check_compressor_times[ov_samp: TimesOversampling](w: World) raises:
+    """Compare the gain of a Compressor using its default attack (0.01 s) and release (0.1 s) with what they should give."""
+    var name = "Compressor x" + String(ov_samp.times)
+    var comp = Compressor[1, ov_samp](w)
+    # a level of 0 dB is 20 dB over the threshold, so a ratio of 4 takes off 15 dB
+    for _ in range(960):  # 0.02 s
+        _ = comp.next(1.0)
+    assert_almost_equal(ampdb(comp.sidechain), -15.0, name + ": attack should be over after 0.02 s", atol=0.2)
+    for _ in range(960):
+        _ = comp.next(0.0)
+    assert_true(ampdb(comp.sidechain) < -3.0, name + ": release should not be over after 0.02 s")
+    for _ in range(9600):  # 0.2 s
+        _ = comp.next(0.0)
+    assert_almost_equal(ampdb(comp.sidechain), 0.0, name + ": release should be over after 0.22 s", atol=0.01)
+
+def test_compressor_default_times() raises:
+    """The default attack and release aren't swapped. They only reach the lag in `next` if they change, so `__init__` has to set them correctly."""
+    var w = unsafe_alloc[MMMWorld](1)
+    w.unsafe_write(MMMWorld(48000.0, None, False))
+    check_compressor_times[TimesOversampling.none](w)
+    check_compressor_times[TimesOversampling.x4](w)
+
+struct GateVoice(PolyObject):
+    """A voice for testing Poly's gates. It is active for as long as its gate is open, and keeps the last note it was given."""
+    var gate: Bool
+    var velocity: Int
+
+    def __init__(out self):
+        self.gate = False
+        self.velocity = 0
+
+    def check_active(mut self) -> Bool:
+        return self.gate
+
+    def set_gate(mut self, gate: Bool):
+        self.gate = gate
+
+def open_gates(voices: List[GateVoice]) -> Int:
+    """Count the voices that are still playing."""
+    var count = 0
+    for ref voice in voices:
+        count += Int(voice.gate)
+    return count
+
+def test_poly_repeated_note_on() raises:
+    """A second note on for a key that is already playing closes the first voice, which no note off could reach any more."""
+    var e = unsafe_alloc[Environment](1)
+    e.unsafe_write(Environment())
+    var w = unsafe_alloc[MMMWorld](1)
+    w.unsafe_write(MMMWorld(48000.0, e, False))
+
+    var poly = Poly(w, 2)
+    var voices = [GateVoice() for _ in range(2)]
+    var first = poly.next_gate(voices, 60, True)
+    e[].sample_count += 1000
+    var second = poly.next_gate(voices, 60, True)
+    assert_true(first != second, "Poly: the repeated note gets a new voice")
+    assert_false(voices[first].gate, "Poly: the first voice is closed by the second note on")
+    assert_true(voices[second].gate, "Poly: the second voice is open")
+    e[].sample_count += 1000
+    assert_equal(poly.next_gate(voices, 60, False), second, "Poly: the note off closes the second voice")
+    assert_equal(open_gates(voices), 0, "Poly: no voice is stuck")
+
+    # the same with String keys
+    e[].sample_count += 1000
+    first = poly.next_gate(voices, "60.5", True)
+    e[].sample_count += 1000
+    second = poly.next_gate(voices, "60.5", True)
+    assert_false(voices[first].gate, "Poly: the first voice is closed by the second note on (String key)")
+    assert_true(voices[second].gate, "Poly: the second voice is open (String key)")
+    e[].sample_count += 1000
+    _ = poly.next_gate(voices, "60.5", False)
+    assert_equal(open_gates(voices), 0, "Poly: no voice is stuck (String key)")
+
+    # when there is no free voice for the repeated note, the first one keeps playing until its note off
+    var mono = Poly(w, 1)
+    var mono_voices = [GateVoice() for _ in range(1)]
+    _ = mono.next_gate(mono_voices, 60, True)
+    e[].sample_count += 1000
+    assert_equal(mono.next_gate(mono_voices, 60, True), -1, "Poly: no free voice")
+    assert_true(mono_voices[0].gate, "Poly: the first note keeps playing")
+    _ = mono.next_gate(mono_voices, 60, False)
+    assert_false(mono_voices[0].gate, "Poly: the first note still gets its note off")
+
+struct NotesTester(Movable):
+    """Plays blocks of note ons and note offs with `Poly.next_notes`."""
+    var env: MutPointer[Environment, MutUntrackedOrigin]
+    var poly: Poly
+    var voices: List[GateVoice]
+
+    def __init__(out self, num_voices: Int):
+        self.env = unsafe_alloc[Environment](1)
+        self.env.unsafe_write(Environment())
+        var w = unsafe_alloc[MMMWorld](1)
+        w.unsafe_write(MMMWorld(48000.0, self.env, False))
+        self.poly = Poly(w, num_voices)
+        self.voices = [GateVoice() for _ in range(num_voices)]
+
+    def block(mut self, var note_ons: List[List[Int]], var note_offs: List[List[Int]]) raises:
+        def set_velocity(mut voice: GateVoice, note: List[Int]) capturing -> None:
+            voice.velocity = note[2]
+        self.poly.next_notes[set_velocity](self.voices, note_ons, note_offs)
+        assert_equal(len(note_ons) + len(note_offs), 0, "next_notes: the notes are cleared, so they aren't played twice")
+        self.env[].sample_count += 1000
+
+    def playing(self) -> List[Int]:
+        """The velocity of every open voice, in the order of the voices."""
+        return [voice.velocity for voice in self.voices if voice.gate]
+
+def test_poly_next_notes() raises:
+    """Note ons and note offs from the same block are matched up correctly. Each note has its own velocity, to tell which one is playing."""
+    var none = List[List[Int]]()
+
+    # only note ons or only note offs
+    var t = NotesTester(8)
+    t.block([[1, 60, 10], [1, 64, 11]], none.copy())
+    assert_equal(t.playing(), [10, 11], "next_notes: note ons")
+    t.block(none.copy(), none.copy())
+    assert_equal(t.playing(), [10, 11], "next_notes: nothing sent")
+    t.block(none.copy(), [[1, 60, 0]])
+    assert_equal(t.playing(), [11], "next_notes: one note off")
+    t.block(none.copy(), [[1, 64, 0], [1, 99, 0]])
+    assert_equal(len(t.playing()), 0, "next_notes: note offs, one for a note that isn't playing")
+
+    # a new note starts and stops in one block
+    t.block([[1, 60, 20]], [[1, 60, 0]])
+    assert_equal(len(t.playing()), 0, "next_notes: a note that starts and stops isn't stuck")
+
+    # one note stops and a different one starts
+    t.block([[1, 60, 30]], none.copy())
+    t.block([[1, 62, 31]], [[1, 60, 0]])
+    assert_equal(t.playing(), [31], "next_notes: change of note")
+
+    # the same note stops and starts again, while another starts
+    t.block([[1, 62, 40], [1, 65, 41]], [[1, 62, 0]])
+    var playing = t.playing()
+    sort(playing)
+    assert_equal(playing, [40, 41], "next_notes: the repeated note keeps playing")
+    t.block(none.copy(), [[1, 62, 0], [1, 65, 0]])
+    assert_equal(len(t.playing()), 0, "next_notes: the repeated note isn't stuck")
+
+    # the same note several times in one block: on off on, then off on off
+    t.block([[1, 60, 50], [1, 60, 51]], [[1, 60, 0]])
+    assert_equal(t.playing(), [51], "next_notes: on, off, on")
+    t.block([[1, 60, 52]], [[1, 60, 0], [1, 60, 0]])
+    assert_equal(len(t.playing()), 0, "next_notes: off, on, off")
+
+    # the note off isn't lost when there is no free voice for the note on
+    var mono = NotesTester(1)
+    mono.block([[1, 60, 60]], none.copy())
+    mono.block([[1, 60, 61]], [[1, 60, 0]])
+    assert_equal(len(mono.playing()), 0, "next_notes: the note off is used even if the note on can't be played")
+
+def test_monotonic_interp() raises:
+    # it goes through p1 and p2, never leaves the range between them, and never turns around
+    for _ in range(2000):
+        var p = [rrand(MFloat[2](-1.0), MFloat[2](1.0)) for _ in range(5)]
+        assert_almost_equal(monotonic_interp(p[0], p[1], p[2], p[3], MFloat[2](0.0)), p[1], "monotonic_interp: starts at p1")
+        assert_almost_equal(monotonic_interp(p[0], p[1], p[2], p[3], MFloat[2](1.0)), p[2], "monotonic_interp: ends at p2")
+        var last = p[1]
+        for i in range(1, 21):
+            var y = monotonic_interp(p[0], p[1], p[2], p[3], MFloat[2](Float64(i) / 20.0))
+            assert_true(all(((y - last) * (p[2] - p[1])).ge(-1e-12)), "monotonic_interp: doesn't turn around")
+            last = y
+        # the slope is the same on both sides of p2
+        comptime h = 1e-6
+        var before = (p[2] - monotonic_interp(p[0], p[1], p[2], p[3], MFloat[2](1.0 - h))) / h
+        var after = (monotonic_interp(p[1], p[2], p[3], p[4], MFloat[2](h)) - p[2]) / h
+        assert_true(all(abs(before - after).lt(1e-3)), "monotonic_interp: smooth at the points")
+    # points on a straight line stay on it, and equal points stay flat
+    assert_almost_equal(monotonic_interp(MFloat[1](0.0), 1.0, 2.0, 3.0, 0.3), 1.3, "monotonic_interp: straight line")
+    assert_equal(monotonic_interp(MFloat[1](-1.0), 0.5, 0.5, 1.0, 0.3), 0.5, "monotonic_interp: equal points")
 
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

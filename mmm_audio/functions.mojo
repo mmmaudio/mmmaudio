@@ -124,6 +124,18 @@ def check_reversed[dtype: DType](
     in_min: SIMD[dtype, _],
     in_max: type_of(in_min)
 ) -> Tuple[type_of(in_min), type_of(in_min), MBool[in_min.length]]:
+    """Put the two ends of a range in order, swapping them in each lane where the minimum is greater than the maximum.
+
+    Parameters:
+        dtype: The data type of the SIMD vector. This parameter is inferred by the values passed to the function.
+
+    Args:
+        in_min: The minimum of the range.
+        in_max: The maximum of the range.
+
+    Returns:
+        The lower end of the range, the upper end of the range, and a mask that is True in the lanes that were swapped.
+    """
     var ins_reversed: MBool[in_min.length] = in_min.gt(in_max)
     var in_min2 = ins_reversed.select(in_max, in_min)
     var in_max2 = ins_reversed.select(in_min, in_max)
@@ -337,6 +349,17 @@ def linmap(x: MFloat[_], *points: Tuple[type_of(x), type_of(x)]) -> type_of(x):
     return points[length - 1][1]
 
 def py_to_float64(py_float: PythonObject) raises -> Float64:
+    """Convert a Python number to a Float64.
+
+    Args:
+        py_float: The Python object to convert.
+
+    Returns:
+        The value as a Float64.
+
+    Raises:
+        Error: If the object can't be converted to a Float64.
+    """
     return Float64(py=py_float)
 
 @always_inline
@@ -362,10 +385,32 @@ def clip[
 
 @always_inline
 def clip(x: Int, lo: Int, hi: Int) -> Int:
+    """Clips an Int to the specified range.
+
+    Args:
+        x: The value to clip.
+        lo: The minimum possible value.
+        hi: The maximum possible value.
+
+    Returns:
+        The clipped value.
+    """
     return min(max(x, lo), hi)
 
 @always_inline
 def wrap(x: Int, lo: Int, hi: Int) -> Int:
+    """Wraps an Int around a specified range.
+
+    The wrapped value is within the range [lo, hi), so the output can never equal hi. Returns the value unchanged if lo >= hi.
+
+    Args:
+        x: The value to wrap.
+        lo: The minimum of the range.
+        hi: The maximum of the range.
+
+    Returns:
+        The wrapped value.
+    """
     var range_size = hi - lo
     if range_size <= 0:
         return x
@@ -408,6 +453,21 @@ def wrap[
     return invalid_range.select(input, wrapped_sample)
 
 def fold[dtype: DType](x: SIMD[dtype, _], lo: type_of(x), hi: type_of(x)) -> type_of(x):
+    """Folds a sample into a specified range by reflecting it back at each end.
+
+    For example, with a range of 0 to 1, 1.2 becomes 0.8 and -0.2 becomes 0.2. The ends of the range can be given in either order.
+
+    Parameters:
+        dtype: The data type of the SIMD vector. This parameter is inferred by the values passed to the function.
+
+    Args:
+        x: The sample to fold.
+        lo: The minimum of the range.
+        hi: The maximum of the range.
+
+    Returns:
+        The folded value.
+    """
     var lo2, hi2, _ = check_reversed(lo, hi)
     var range_size = hi2 - lo2
     var wrapped = (x - lo2) % (2 * range_size)
@@ -426,12 +486,9 @@ def check_wrap_mask[mask: Int](length: Int):
     Args:
         length: The number of elements actually available to index.
     """
-    # Plain debug_assert, so this is compiled out unless the build passes
-    # -D ASSERT=all. The readers run inside the audio thread's per-sample loop and
-    # the mask/length relationship is fixed for the life of a table, so checking it
-    # at sample rate only pays off when the optimizer hoists it. ASSERT=all is also
-    # the build in which unsafe_get regains its own bounds checks, so running the
-    # tests that way validates every mask in the codebase at once.
+
+    # Ensure the wrap mask is either 0 (modulo wrap) or one less than a power of two.
+    comptime assert mask == 0 or (mask > 0 and (mask & (mask + 1)) == 0), "wrap mask must be 0 (modulo wrap) or one less than a power of two, e.g. 2047 for a 2048-frame buffer"
     comptime if mask != 0:
         debug_assert(
             length == mask + 1,
@@ -495,6 +552,34 @@ def cubic_interp[
         Interpolated sample.
     """
     return p1 + (((p3 - p0 - 3*p2 + 3*p1)*t + 3*(p2 + p0 - 2*p1))*t - (p3 + 2*p0 - 6*p2 + 3*p1))*t / 6.0
+
+@always_inline
+def monotonic_interp(p0: MFloat[_], p1: type_of(p0), p2: type_of(p0), p3: type_of(p0), t: type_of(p0)) -> type_of(p0):
+    """
+    Performs monotonic cubic interpolation, which never overshoots beyond the given points.
+
+    The result always stays between p1 and p2, and the slope is continuous from one pair of points to the next. This suits control signals that have to stay in range, like LFNoise. `cubic_interp` can go past the points.
+
+    For how it works, see [Smooth Monotonic Interpolation](https://signalsmith-audio.co.uk/writing/2021/monotonic-smooth-interpolation/) by Signalsmith Audio.
+
+    Args:
+        p0: Point to the left of p1.
+        p1: Point to the left of the float t.
+        p2: Point to the right of the float t.
+        p3: Point to the right of p2.
+        t: Interpolation parameter (fractional part between p1 and p2).
+
+    Returns:
+        Interpolated sample.
+    """
+    var d0 = p1 - p0
+    var d1 = p2 - p1
+    var d2 = p3 - p2
+    # The slopes at p1 and p2 are 0 at a peak or a dip. Otherwise they are the average of the slopes on
+    # each side, limited to 3 times the smaller one, which is the most that can't overshoot.
+    var m1 = (d0 * d1).gt(0.0).select(sign(d1) * min(abs(d0 + d1) * 0.5, 3.0 * min(abs(d0), abs(d1))), 0.0)
+    var m2 = (d1 * d2).gt(0.0).select(sign(d1) * min(abs(d1 + d2) * 0.5, 3.0 * min(abs(d1), abs(d2))), 0.0)
+    return p1 + t * (m1 + t * (3.0 * d1 - 2.0 * m1 - m2 + t * (m1 + m2 - 2.0 * d1)))
 
 @always_inline
 def lagrange4[
@@ -790,7 +875,7 @@ def subtract_outer(a: Span[Float64, ...], b: Span[Float64, ...]) -> List[List[Fl
         b: Second input list (will be columns).
     
     Returns:
-        A 2D list where result[i][j] = a[i] - b[j].
+        A 2D list where `result[i][j] = a[i] - b[j]`.
     """
     var result = List[List[Float64]](length=len(a), fill=List[Float64]())
     for i in range(len(a)):
@@ -928,9 +1013,14 @@ def rotate_right_inplace[T: ImplicitlyCopyable & Deinitable](mut data: List[T], 
     _reverse_range(data, 0, len(data) - 1)  # Reverse entire array
 
 struct TopNPeaks(Movable,Copyable):
+    """Finds the N largest peaks in a list of values. A peak is a value that is greater than both of its neighbors, so the first and last values are never peaks.
+
+    The list used for sorting is kept between calls, so that it isn't allocated each time.
+    """
     var ordinal: List[Int]
 
     def __init__(out self):
+        """Initialize the TopNPeaks."""
         self.ordinal = List[Int]()
 
     def process(mut self, in_list: Span[Float64,...], N: Int, out_list: Span[mut=True,Int,...], thresh: Float64 = 100.0) -> Int:
@@ -1161,6 +1251,18 @@ def fast_tanh[dtype: DType, //](x: SIMD[dtype, _]) -> type_of(x):
     return (x2 * c * p + c) / q
 
 def all_lanes_equal[dtype: DType, width: SIMDLength](v: SIMD[dtype, width]) -> Bool:
+    """Check if all of the lanes of a SIMD vector have the same value.
+
+    Parameters:
+        dtype: The data type of the SIMD vector. This parameter is inferred by the values passed to the function.
+        width: The number of lanes in the SIMD vector. This parameter is inferred by the values passed to the function.
+
+    Args:
+        v: The SIMD vector to check.
+
+    Returns:
+        True if all lanes are equal, otherwise False.
+    """
     return (v.eq(v[0])).reduce_and()
 
 @doc_hidden

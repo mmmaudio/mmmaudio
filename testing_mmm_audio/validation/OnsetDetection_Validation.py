@@ -10,7 +10,15 @@ WAVEFORM_FIGSIZE = (16, 6)
 ODF_FIGSIZE = (16, 6)
 DISTANCE_MATRIX_FIGSIZE = (12, 9)
 PLOT_DPI = 200
-DEFAULT_AUDIO_PATH = "/Users/ted/dev/flucoma-core/Resources/AudioFiles/Nicol-LoopE-M.wav"
+# the results in flucoma_sc_results were made from the left channel of this file
+AUDIO_PATH = "resources/beat.wav"
+
+# FluidBufOnsetFeature's output is 1 frame later than OnsetDetectionFeature.buf_analysis,
+# so MMMAudio frame n has to be compared with FluCoMa frame n + 1.
+#
+# 1 frame is only right for a window size of 1024 and a hop size of 512, which is what this
+# validation uses. With a different overlap, check the offset again.
+FLUCOMA_ODF_FRAME_OFFSET = 1
 
 def plot_nearest_distance_matrices(
     left_results,
@@ -80,6 +88,13 @@ def compare_nearest_distances(left_results, right_results):
     return float(np.mean(distance_arr)), float(np.std(distance_arr))
 
 
+def align_odf(mojo_line, flucoma_line):
+    """Line up the feature time series, so that index n is the same audio in both."""
+    flucoma_line = flucoma_line[FLUCOMA_ODF_FRAME_OFFSET:]
+    n = min(len(mojo_line), len(flucoma_line))
+    return np.array(mojo_line[:n]), np.array(flucoma_line[:n])
+
+
 def read_onset_rows(file_path, expected_metrics=10):
     with open(file_path, "r", encoding="utf-8") as csv_file:
         csv_reader = csv.reader(csv_file)
@@ -104,16 +119,12 @@ def plot_onset_markers(ax, onset_values, color, linestyle, label):
         )
 
 
-def resolve_audio_path():
-    env_audio_path = os.environ.get("ONSET_DETECTION_AUDIO_PATH")
-    if env_audio_path and os.path.exists(env_audio_path):
-        return env_audio_path
-
-    return DEFAULT_AUDIO_PATH
-
-
 def main():
-    audio_path = resolve_audio_path()
+    # these folders aren't in git, so they don't exist in a new clone
+    os.makedirs("testing_mmm_audio/validation/mojo_results", exist_ok=True)
+    os.makedirs("testing_mmm_audio/validation/validation_results", exist_ok=True)
+
+    audio_path = AUDIO_PATH
 
     if not os.path.exists(audio_path):
         raise FileNotFoundError(f"Audio file not found: {audio_path}")
@@ -228,10 +239,16 @@ def main():
     for i in range(10):
         mojo_buf_line = [float(x) for x in mojo_buf_odf_time_series[i]]
         flucoma_buf_line = [float(x) for x in flucoma_buf_odf_time_series[i]]
+        mojo_buf_line, flucoma_buf_line = align_odf(mojo_buf_line, flucoma_buf_line)
+
+        correlation = np.corrcoef(mojo_buf_line, flucoma_buf_line)[0, 1]
+        print(
+            f"MMMAudio vs FluCoMa Onset Feature Metric {i}: Correlation = {correlation:.4f}"
+        )
         
         fig, ax = plt.subplots(figsize=ODF_FIGSIZE, dpi=PLOT_DPI)
         ax.plot(mojo_buf_line, color='r', label='Mojo Buf ODF')
-        ax.plot(flucoma_buf_line, color='g', label='Flucoma-SC ODF')
+        ax.plot(flucoma_buf_line, color='g', label=f'Flucoma-SC ODF (shifted {FLUCOMA_ODF_FRAME_OFFSET} frame earlier)')
         
         ax.set_title(f"Onset Detection Feature Comparison - Metric {i}")
         ax.set_xlabel("Frame Index")

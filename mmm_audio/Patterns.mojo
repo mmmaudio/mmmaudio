@@ -7,6 +7,9 @@ struct Pseq[T: ImplicitlyCopyable & Deinitable](Movable, Copyable):
     
     Pseq generates values by iterating through a list sequentially,
     wrapping back to the beginning when it reaches the end.
+
+    Parameters:
+        T: The type of the values in the pattern.
     """
     var vals: List[Self.T]
     var index: Int
@@ -60,6 +63,9 @@ struct Pseq[T: ImplicitlyCopyable & Deinitable](Movable, Copyable):
 struct Prand[T: ImplicitlyCopyable & Deinitable](Movable, Copyable):
     """
     Random pattern generator that picks from a list of values.
+
+    Parameters:
+        T: The type of the values in the pattern.
     """
     var vals: List[Self.T]
     var index: Int
@@ -101,6 +107,9 @@ struct Prand[T: ImplicitlyCopyable & Deinitable](Movable, Copyable):
 struct Pxrand[T: ImplicitlyCopyable & Deinitable](Movable, Copyable):
     """
     Random pattern generator that picks from a list of values. Will not repeat the same value twice in a row.
+
+    Parameters:
+        T: The type of the values in the pattern.
     """
     var vals: List[Self.T]
     var index: Int

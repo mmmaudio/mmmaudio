@@ -164,7 +164,7 @@ struct Impulse[num_chans: SIMDLength = 1](Movable, Copyable):
 struct Osc[num_chans: SIMDLength = 1, interp: Interp = Interp.linear, ov_samp: TimesOversampling = TimesOversampling.none](Movable, Copyable):
     """Wavetable Oscillator Core.
 
-    A wavetable oscillator capable of all standard waveforms and also able to load custom wavetables. Capable of linear, cubic, quadratic, lagrange, or sinc interpolation. Also capable of using an internal [Downsampler](Downsampler.md).
+    A wavetable oscillator capable of all standard waveforms and also able to load custom wavetables. Capable of linear, cubic, quadratic, lagrange, or sinc interpolation. Also capable of using internal [Oversampling](Oversampling.md).
     
     - Pure tones can be generated without oversampling or sinc interpolation.
     - When doing extreme modulation, best practice is to use sinc interpolation and an TimesOversampling.x2.
@@ -235,7 +235,7 @@ struct Osc[num_chans: SIMDLength = 1, interp: Interp = Interp.linear, ov_samp: T
             ref temp = self.world[].osc_buffers()
             comptime for chan in range(self.num_chans):
                 out[chan] = temp.at_phase[osc_type, self.interp](self.world, phase[chan], self.last_phase[chan])
-            comptime if Self.interp == Interp.sinc:
+            comptime if Self.interp.is_sinc():
                 self.last_phase = phase
             return out
         else:
@@ -248,7 +248,7 @@ struct Osc[num_chans: SIMDLength = 1, interp: Interp = Interp.linear, ov_samp: T
                 comptime for chan in range(self.num_chans):
                     sample[chan] = temp.at_phase[osc_type, self.interp](self.world, phase[chan], self.last_phase[chan])
                 self.downsampler.value().add_sample(sample)
-                comptime if Self.interp == Interp.sinc:
+                comptime if Self.interp.is_sinc():
                     self.last_phase = phase
 
             return self.downsampler.value().get_sample()
@@ -373,7 +373,7 @@ struct Osc[num_chans: SIMDLength = 1, interp: Interp = Interp.linear, ov_samp: T
             comptime for chan in range(self.num_chans):
                 var sample = self.next_all_basic_waveforms(phase[chan], self.last_phase[chan], trig)
                 out_sample[chan] = (MFloat[2](sample[Int(osc_type0[chan])], sample[Int(osc_type1[chan])]) * MFloat[2](1.0 - osc_frac_interp[chan], osc_frac_interp[chan])).reduce_add()
-            comptime if Self.interp == Interp.sinc:
+            comptime if Self.interp.is_sinc():
                 self.last_phase = phase
             return out_sample
         else:
@@ -385,12 +385,12 @@ struct Osc[num_chans: SIMDLength = 1, interp: Interp = Interp.linear, ov_samp: T
                     var sample = self.next_all_basic_waveforms(phase[chan], self.last_phase[chan], trig)
                     out_sample[chan] = (MFloat[2](sample[Int(osc_type0[chan])], sample[Int(osc_type1[chan])]) * MFloat[2](1.0 - osc_frac_interp[chan], osc_frac_interp[chan])).reduce_add()
                 self.downsampler.value().add_sample(out_sample)
-                comptime if Self.interp == Interp.sinc:
+                comptime if Self.interp.is_sinc():
                     self.last_phase = phase
             return self.downsampler.value().get_sample()
    
     @always_inline
-    def next_vwt(
+    def next_vwt[mask: Int = 0](
             mut self, 
             ref buffer: Buffer, 
             freq: MFloat[self.num_chans] = MFloat[self.num_chans](100.0), 
@@ -401,7 +401,10 @@ struct Osc[num_chans: SIMDLength = 1, interp: Interp = Interp.linear, ov_samp: T
         """Variable Wavetable Oscillator that interpolates over a loaded Buffer.
         Generates the next oscillator sample on a variable waveform where the output is interpolated between 
         different different channels of a provided Buffer.
-        
+
+        Parameters:
+            mask: Bitmask used to wrap read positions in the buffer. Leave at 0 (default) to wrap with modulo, which works for any buffer length. Set it to the buffer "length minus 1" to use a faster bitwise wrap, which is only valid when the buffer length is a power of two (e.g. 2047 for a 2048-frame buffer). With `Interp.sinc` / `Interp.sinc16`, prefer power-of-two lengths: with other lengths the sinc read can distort near the wrap point at higher frequencies.
+
         Args:
             buffer: Reference to a Buffer containing the waveforms to interpolate between.
             freq: Frequency of the oscillator in Hz.
@@ -416,10 +419,12 @@ struct Osc[num_chans: SIMDLength = 1, interp: Interp = Interp.linear, ov_samp: T
 
         var max_osc_frac = buffer.num_chans - 1
 
-        var chan0_fl = Float64(max_osc_frac) * min(osc_frac, 1.0) #can't use a modulus here
+        # osc_frac is clamped to 0..1, and the second channel is clamped to the last one, so a
+        # 1-channel buffer or osc_frac = 1 reads the last channel twice instead of one past it.
+        var chan0_fl = Float64(max_osc_frac) * clip(osc_frac, 0.0, 1.0) #can't use a modulus here
 
         var buf_chan0: MInt[self.num_chans] = MInt[self.num_chans](chan0_fl)
-        var buf_chan1 = MInt[self.num_chans](buf_chan0 + 1)
+        var buf_chan1 = min(buf_chan0 + 1, MInt[self.num_chans](max_osc_frac))
 
         var scaled_osc_frac = chan0_fl - floor(chan0_fl)
 
@@ -430,11 +435,11 @@ struct Osc[num_chans: SIMDLength = 1, interp: Interp = Interp.linear, ov_samp: T
             # var last_phase = self.phasor.phase
             var phase = self.phasor.next(freq, phase_offset, trig_mask)
             comptime for out_chan in range(self.num_chans):
-                    sample0[out_chan] = buffer.at_phase[self.interp, True, 0](self.world, Int(buf_chan0[out_chan]), phase[out_chan], self.last_phase[out_chan])
-                    sample1[out_chan] = buffer.at_phase[self.interp, True, 0](self.world, Int(buf_chan1[out_chan]), phase[out_chan], self.last_phase[out_chan])
+                    sample0[out_chan] = buffer.at_phase[self.interp, True, mask](self.world, Int(buf_chan0[out_chan]), phase[out_chan], self.last_phase[out_chan])
+                    sample1[out_chan] = buffer.at_phase[self.interp, True, mask](self.world, Int(buf_chan1[out_chan]), phase[out_chan], self.last_phase[out_chan])
             # See Osc.next - last_phase is only ever read as sinc
             # interpolation's prev_phase.
-            comptime if Self.interp == Interp.sinc:
+            comptime if Self.interp.is_sinc():
                 self.last_phase = phase
             return linear_interp(sample0, sample1, scaled_osc_frac)
         else:
@@ -444,15 +449,15 @@ struct Osc[num_chans: SIMDLength = 1, interp: Interp = Interp.linear, ov_samp: T
                 var phase_offset2 = self.phase_upsampler.value().next(phase_offset, i)
                 var phase = self.phasor.next(freq2, phase_offset2, trig_mask)
                 comptime for out_chan in range(self.num_chans):
-                    sample0[out_chan] = buffer.at_phase[self.interp, True, 0](self.world, Int(buf_chan0[out_chan]), phase[out_chan], self.last_phase[out_chan])
-                    sample1[out_chan] = buffer.at_phase[self.interp, True, 0](self.world, Int(buf_chan1[out_chan]), phase[out_chan], self.last_phase[out_chan])
+                    sample0[out_chan] = buffer.at_phase[self.interp, True, mask](self.world, Int(buf_chan0[out_chan]), phase[out_chan], self.last_phase[out_chan])
+                    sample1[out_chan] = buffer.at_phase[self.interp, True, mask](self.world, Int(buf_chan1[out_chan]), phase[out_chan], self.last_phase[out_chan])
                 self.downsampler.value().add_sample(linear_interp(sample0, sample1, scaled_osc_frac))
-                comptime if Self.interp == Interp.sinc:
+                comptime if Self.interp.is_sinc():
                     self.last_phase = phase
             return self.downsampler.value().get_sample()
 
     @always_inline
-    def next_vwt[simd_chans: SIMDLength](
+    def next_vwt[simd_chans: SIMDLength, mask: Int = 0](
             mut self, 
             ref buffer: SIMDBuffer[simd_chans], 
             freq: MFloat[self.num_chans] = MFloat[self.num_chans](100.0), 
@@ -465,7 +470,8 @@ struct Osc[num_chans: SIMDLength = 1, interp: Interp = Interp.linear, ov_samp: T
         different different channels of a provided Buffer. This should only be used with low channel counts (maybe up to 4 or 8 channels depending on the CPU).
 
         Parameters:
-            simd_chans: Number of channels stored in the source SIMDBuffer.
+            simd_chans: Number of channels stored in the source SIMDBuffer. Inferred from `buffer`.
+            mask: Bitmask used to wrap read positions in the buffer. Leave at 0 (default) to wrap with modulo, which works for any buffer length. Set it to the buffer length minus 1 to use a faster bitwise wrap, which is only valid when the buffer length is a power of two (e.g. 2047 for a 2048-frame buffer). With `Interp.sinc` / `Interp.sinc16`, prefer power-of-two lengths: with other lengths the sinc read can distort near the wrap point at higher frequencies.
         
         Args:
             buffer: Reference to a Buffer containing the waveforms to interpolate between.
@@ -481,10 +487,12 @@ struct Osc[num_chans: SIMDLength = 1, interp: Interp = Interp.linear, ov_samp: T
 
         var max_osc_frac = buffer.num_chans - 1
 
-        var chan0_fl = Float64(max_osc_frac) * min(osc_frac, 1.0) #can't use a modulus here
+        # osc_frac is clamped to 0..1, and the second channel is clamped to the last one, so a
+        # 1-channel buffer or osc_frac = 1 reads the last channel twice instead of one past it.
+        var chan0_fl = Float64(max_osc_frac) * clip(osc_frac, 0.0, 1.0) #can't use a modulus here
 
         var buf_chan0: MInt[self.num_chans] = MInt[self.num_chans](chan0_fl)
-        var buf_chan1 = MInt[self.num_chans](buf_chan0 + 1)
+        var buf_chan1 = min(buf_chan0 + 1, MInt[self.num_chans](max_osc_frac))
 
         var scaled_osc_frac = chan0_fl - floor(chan0_fl)
 
@@ -492,12 +500,12 @@ struct Osc[num_chans: SIMDLength = 1, interp: Interp = Interp.linear, ov_samp: T
             var phase = self.phasor.next(freq, phase_offset, trig_mask)
             var out_sample = MFloat[self.num_chans](0.0)
             comptime for out_chan in range(self.num_chans):
-                var sample = buffer.at_phase[self.interp, True, 0](self.world, phase[out_chan], self.last_phase[out_chan])
+                var sample = buffer.at_phase[self.interp, True, mask](self.world, phase[out_chan], self.last_phase[out_chan])
                 out_sample[out_chan] = (MFloat[2](sample[Int(buf_chan0[out_chan])], sample[Int(buf_chan1[out_chan])]) * MFloat[2](1.0 - scaled_osc_frac[out_chan], scaled_osc_frac[out_chan])).reduce_add()
                 
             # See Osc.next - last_phase is only ever read as sinc
             # interpolation's prev_phase.
-            comptime if Self.interp == Interp.sinc:
+            comptime if Self.interp.is_sinc():
                 self.last_phase = phase
             return out_sample
         else:
@@ -508,53 +516,12 @@ struct Osc[num_chans: SIMDLength = 1, interp: Interp = Interp.linear, ov_samp: T
                 var phase = self.phasor.next(freq2, phase_offset2, trig_mask)
                 var out_sample = MFloat[self.num_chans](0.0)
                 comptime for out_chan in range(self.num_chans):
-                    var sample = buffer.at_phase[self.interp, True, 0](self.world, phase[out_chan], self.last_phase[out_chan])
+                    var sample = buffer.at_phase[self.interp, True, mask](self.world, phase[out_chan], self.last_phase[out_chan])
                     out_sample[out_chan] = (MFloat[2](sample[Int(buf_chan0[out_chan])], sample[Int(buf_chan1[out_chan])]) * MFloat[2](1.0 - scaled_osc_frac[out_chan], scaled_osc_frac[out_chan])).reduce_add()
                 self.downsampler.value().add_sample(out_sample)
-                comptime if Self.interp == Interp.sinc:
+                comptime if Self.interp.is_sinc():
                     self.last_phase = phase
             return self.downsampler.value().get_sample()
-
-struct OscBank[num: Int](Movable, Copyable):
-    """A convenience struct for processing a bank of Osc's with fixed frequencies. The number are indicated by the num parameter. Each output can be accessed via index.
-
-    Parameters:
-        num: The total number of Oscillators.
-    """
-    comptime simd_width = simd_width_of[DType.float64]() * 2
-    comptime num_simd = Self.num // Self.simd_width + (1 if Self.num % Self.simd_width != 0 else 0)
-    var oscs : List[Osc[Self.simd_width]]
-    var freqs: List[MFloat[Self.simd_width]]
-
-    def __init__(out self, world: World):
-        self.oscs = [Osc[Self.simd_width](world) for _ in range(Self.num_simd)]
-        self.freqs = [MFloat[Self.simd_width](rrand(100.0, 2000.0)) for _ in range(Self.num_simd)]
-
-    def set_freq(mut self, index: Int, freq: Float64):
-        """Set the frequency of a specific oscillator in the bank.
-
-        Args:
-            index: Index of the oscillator to retune.
-            freq: Frequency in Hertz to assign.
-        """
-        var simd_index = index // Self.simd_width
-        var lane_index = index % Self.simd_width
-        if simd_index < Self.num_simd:
-            self.freqs[simd_index][lane_index] = freq
-
-    def next[osc_type: OscType = OscType.sine](mut self) -> Float64:
-        """Generate the next sample from the oscillator bank.
-
-        Parameters:
-            osc_type: Waveform type used by each oscillator in the bank.
-
-        Returns:
-            The averaged output of all oscillators in the bank.
-        """
-        var out = MFloat[Self.simd_width](0.0)
-        for i in range(Self.num_simd):
-            out += self.oscs[i].next[osc_type=osc_type](self.freqs[i])
-        return out.reduce_add() / Float64(Self.num) 
 
 struct LFOsc[num_chans: SIMDLength = 1, ov_samp: TimesOversampling = TimesOversampling.none] (Movable, Copyable):
     """A low-frequency oscillator with multiple waveform options.
@@ -733,9 +700,19 @@ struct Dust[num_chans: SIMDLength = 1] (Movable, Copyable):
         return tick
 
     def get_phase(self) -> MFloat[self.num_chans]:
+        """Get the current phase of the internal impulse generator.
+
+        Returns:
+            The phase of each channel.
+        """
         return self.impulse.phase
 
     def set_phase(mut self, phase: MFloat[self.num_chans]):
+        """Set the phase of the internal impulse generator.
+
+        Args:
+            phase: The new phase of each channel.
+        """
         self.impulse.phase = phase
 
 
@@ -746,6 +723,11 @@ struct TTrig(Movable, Copyable):
     var world: World
 
     def __init__(out self, world: World):
+        """Initialize the TTrig.
+
+        Args:
+            world: Pointer to the MMMWorld instance.
+        """
         self.counter = 0
         self.world = world
 
@@ -784,6 +766,8 @@ struct TTrig(Movable, Copyable):
 struct LFNoise[num_chans: SIMDLength = 1, interp: Interp = Interp.cubic](Movable, Copyable):
     """Low-frequency interpolating noise generator generating numbers between -1.0 and 1.0. With stepped (none), linear, or cubic interpolation.
 
+    Cubic interpolation, the default, is monotonic (see [monotonic_interp](functions.md#fn-monotonic_interp)), so it doesn't overshoot between points.
+
     Parameters:
         num_chans: Number of channels.
         interp: Interpolation method. Options are Interp.none (stepped), Interp.linear, Interp.cubic.
@@ -809,7 +793,7 @@ struct LFNoise[num_chans: SIMDLength = 1, interp: Interp = Interp.cubic](Movable
         self.history = [MFloat[Self.num_chans](0.0) for _ in range(5)]
         for i in range(Self.num_chans):
             for j in range(len(self.history)):
-                self.history[j][i] = rrand(0.1, 1.0)
+                self.history[j][i] = rrand(-1.0, 1.0)
         # Initialize history with random values
 
     @always_inline
@@ -830,10 +814,10 @@ struct LFNoise[num_chans: SIMDLength = 1, interp: Interp = Interp.cubic](Movable
                 # advance the history index
                 self.history_index[i] = (self.history_index[i] + 1) % len(self.history)
 
-            # so don't change that one, cubic interp needs to know that, so we'll change 
-            # history_index - 2 (but, again, computed differently to avoid negative indices) so
-            # the next time we wrap around to that part of the history list it will be a new random value
-            self.history[(self.history_index[i] + (len(self.history) - 2)) % len(self.history)][i] = rrand(-1.0, 1.0)
+                # so don't change that one, cubic interp needs to know that, so we'll change 
+                # history_index - 2 (but, again, computed differently to avoid negative indices) so
+                # the next time we wrap around to that part of the history list it will be a new random value
+                self.history[(self.history_index[i] + (len(self.history) - 2)) % len(self.history)][i] = rrand(-1.0, 1.0)
 
         comptime if Self.interp == Interp.none:
             var p0 = MFloat[self.num_chans](0.0)
@@ -858,8 +842,8 @@ struct LFNoise[num_chans: SIMDLength = 1, interp: Interp = Interp.cubic](Movable
                 p1[i] = self.history[self.history_index[i]][i]
                 p2[i] = self.history[(self.history_index[i] + 1) % len(self.history)][i]
                 p3[i] = self.history[(self.history_index[i] + 2) % len(self.history)][i]
-            # Cubic interpolation
-            return cubic_interp(p0, p1, p2, p3, self.impulse.phase)
+            # Cubic interpolation that stays between -1.0 and 1.0
+            return monotonic_interp(p0, p1, p2, p3, self.impulse.phase)
 
 struct Sweep[num_chans: SIMDLength = 1](Movable, Copyable):
     """A phase accumulator.
@@ -909,6 +893,9 @@ struct Sweep[num_chans: SIMDLength = 1](Movable, Copyable):
 struct Line[num_chans: SIMDLength = 1](Movable, Copyable):
     """
         A Line between start and end that takes dur seconds to complete. Line has 3 modes: linear, exponential, and curve. The standard .next function is linear, .exp is exponential, and .curve uses lincurve to warp the output.
+
+    Parameters:
+        num_chans: Number of channels to process in parallel.
     """
 
     var phase: MFloat[Self.num_chans]

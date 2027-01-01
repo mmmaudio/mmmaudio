@@ -320,9 +320,11 @@ struct MLP[input_size: Int, output_size: Int](Copyable, Movable):
 
 
 struct MLP_Interface[input_size: Int, output_size: Int](Copyable, Movable):
-    """A multi-layer perceptron, trained in PyTorch by `mmm_python/ML/MLP_Python.py`, that runs in pure Mojo. This is a convenience class around `MLP`, which stores the input and output Arrays, allows the user to toggle on and off inference, allows the user to load new trainings, and allows the user to send `fake` model outputs from python (necessary when training certain networks).
+    """One or more multi-layer perceptrons, trained in PyTorch by `mmm_python/ML/MLP_Python.py`, that run in pure Mojo. This is a convenience class around a list of `MLP`s that all share the same input and output sizes. It stores the input and output Arrays, allows the user to choose which model is inferred (`current_model`), allows the user to toggle on and off inference, allows the user to load new trainings, and allows the user to send `fake` model outputs from python (necessary when training certain networks).
 
-    The weights come from the safetensors file trained by `MLP_Python.train_new_mlp`.
+    Call `next()` to infer the `current_model`, or `next_interp(interp)` to infer `current_model` and the model after it and crossfade between their outputs.
+
+    The weights come from the safetensors files trained by `MLP_Python.train_new_mlp`.
 
     Older TorchScript `.pt` and JSON trainings need to be converted to a `.safetensors` file before they can be used. You can convert them with:
 
@@ -332,17 +334,20 @@ struct MLP_Interface[input_size: Int, output_size: Int](Copyable, Movable):
     Messages:
 
     - `toggle_inference` (bool): run the network, or hold still for training
+    - `current_model` (int): which of the loaded models is inferred (clamped to the number of models)
     - `fake_model_output` (floats): with inference off, write these to `model_output`
-    - `load_mlp_training` (string): load a new training (`.safetensors` files only)
+    - `load_mlp_training` (string): load a new training into the current model (`.safetensors` files only)
 
     Parameters:
       input_size: The size of the input vector.
       output_size: The size of the output vector.
     """
     var world: World
-    var mlp: MLP[Self.input_size, Self.output_size]
+    var mlps: List[MLP[Self.input_size, Self.output_size]]
+    var current_model: Int
     var model_input: Array[Float64, Self.input_size]
     var model_output: Array[Float64, Self.output_size]
+    var interp_output: Array[Float64, Self.output_size]
     var fake_model_output: List[Float64]
     var inference_trig: Phasor[1]
     var inference_gate: Bool
@@ -351,7 +356,7 @@ struct MLP_Interface[input_size: Int, output_size: Int](Copyable, Movable):
     var file_name: String
 
     def __init__(out self, world: World, file_name: String, namespace: Optional[String] = None, trig_rate: Float64 = 25.0):
-        """Initialize the MLP_Interface struct.
+        """Initialize an MLP_Interface holding a single MLP.
 
         Args:
           world: Pointer to the MMMWorld.
@@ -359,10 +364,23 @@ struct MLP_Interface[input_size: Int, output_size: Int](Copyable, Movable):
           namespace: Optional namespace for the Messenger.
           trig_rate: The rate in Hz at which to trigger inference.
         """
+        self = Self(world, [file_name], namespace, trig_rate)
+
+    def __init__(out self, world: World, file_names: List[String], namespace: Optional[String] = None, trig_rate: Float64 = 25.0):
+        """Initialize an MLP_Interface holding one MLP per file. All files must have the interface's input and output sizes. Model 0 is the initial `current_model`.
+
+        Args:
+          world: Pointer to the MMMWorld.
+          file_names: The paths to the safetensors weight files, one per model.
+          namespace: Optional namespace for the Messenger.
+          trig_rate: The rate in Hz at which to trigger inference.
+        """
         self.world = world
-        self.mlp = MLP[Self.input_size, Self.output_size]()
+        self.mlps = List[MLP[Self.input_size, Self.output_size]](capacity=max(len(file_names), 1))
+        self.current_model = 0
         self.model_input = Array[Float64, Self.input_size](fill=0.0)
         self.model_output = Array[Float64, Self.output_size](fill=0.0)
+        self.interp_output = Array[Float64, Self.output_size](fill=0.0)
         self.fake_model_output = [0.0 for _ in range(Self.output_size)]
         self.inference_trig = Phasor[1](world)
         self.inference_gate = True
@@ -370,35 +388,71 @@ struct MLP_Interface[input_size: Int, output_size: Int](Copyable, Movable):
         self.messenger = Messenger(world, namespace)
         self.file_name = String()
 
-        self.reload_model(file_name)
+        if len(file_names) == 0:
+            print("MLP_Interface: no model files given. Turning off inference.")
+            self.mlps.append(MLP[Self.input_size, Self.output_size]())
+            self.inference_gate = False
+            return
+
+        for i in range(len(file_names)):
+            self.mlps.append(MLP[Self.input_size, Self.output_size]())
+            self.reload_model(file_names[i], i)
+
+    def num_models(self) -> Int:
+        """Number of MLPs held by the interface.
+
+        Returns:
+            The model count.
+        """
+        return len(self.mlps)
+
+    def set_current_model(mut self, index: Int):
+        """Choose which model is inferred. The index is clamped to the available models.
+
+        Args:
+          index: The model to infer.
+        """
+        self.current_model = max(0, min(index, len(self.mlps) - 1))
 
     def reload_model(mut self, var file_name: String):
-        """Reload the MLP model from a specified file.
-
-        If the load fails, inference is turned off.
+        """Reload the current model from a specified file.
 
         Args:
           file_name: The path to the model file (`.safetensors` only).
         """
+        self.reload_model(file_name, self.current_model)
+
+    def reload_model(mut self, var file_name: String, model_index: Int):
+        """Reload the MLP at `model_index` from a specified file.
+
+        If the load fails and `model_index` is the current model, inference is turned off.
+
+        Args:
+          file_name: The path to the model file (`.safetensors` only).
+          model_index: Which model to load into.
+        """
+        if model_index < 0 or model_index >= len(self.mlps):
+            print("MLP_Interface: model index", model_index, "out of range for", len(self.mlps), "models")
+            return
         try:
-            self.mlp.load(file_name)
-            print("MLP model loaded successfully")
+            self.mlps[model_index].load(file_name)
+            print("MLP model", model_index, "loaded successfully")
         except e:
-            print("Error reloading MLP model:", e, "Turning off inference.")
-            self.inference_gate = False
+            print("Error reloading MLP model", model_index, ":", e)
+            if model_index == self.current_model:
+                print("Turning off inference.")
+                self.inference_gate = False
 
     @always_inline
-    def next[every_next: Bool = False](mut self):
-        """MLP_Interface next function to be called every sample in the audio thread. The model input is taken from `model_input`, and the output is written to `model_output`.
-
-        Parameters:
-            every_next: If True, the MLP will perform inference on every `next()` call. If False (default), the MLP will perform inference at the rate specified by `trig_rate`. In both cases, this is only if `inference_gate` is True.
-        """
-
+    def _update_msgs(mut self):
+        """Handle the interface's messages and, with inference off, the fake model output."""
         self.messenger.update("toggle_inference", self.inference_gate)
 
+        if self.messenger.notify_update("current_model", self.current_model):
+            self.set_current_model(self.current_model)
+
         if self.messenger.notify_update("load_mlp_training", self.file_name):
-            print("loading model from file: ", self.file_name)
+            print("loading model", self.current_model, "from file: ", self.file_name)
             self.reload_model(self.file_name)
 
         if not self.inference_gate:
@@ -407,10 +461,46 @@ struct MLP_Interface[input_size: Int, output_size: Int](Copyable, Movable):
                     if i < len(self.fake_model_output):
                         self.model_output[i] = self.fake_model_output[i]
 
-        if self.inference_gate:
-            comptime if every_next:
-                self.mlp.forward(self.model_input, self.model_output)
-            else:
-                if self.inference_trig.next_bool(self.trig_rate):
-                    self.mlp.forward(self.model_input, self.model_output)
+    @always_inline
+    def _infer_trig[every_next: Bool](mut self) -> Bool:
+        """Whether inference should run on this call."""
+        if not self.inference_gate:
+            return False
+        comptime if every_next:
+            return True
+        else:
+            return self.inference_trig.next_bool(self.trig_rate)
 
+    @always_inline
+    def next[every_next: Bool = False](mut self):
+        """MLP_Interface next function to be called every sample in the audio thread. The model input is taken from `model_input`, and the output of the `current_model` is written to `model_output`.
+
+        Parameters:
+            every_next: If True, the MLP will perform inference on every `next()` call. If False (default), the MLP will perform inference at the rate specified by `trig_rate`. In both cases, this is only if `inference_gate` is True.
+        """
+        self._update_msgs()
+
+        if self._infer_trig[every_next]():
+            self.mlps[self.current_model].forward(self.model_input, self.model_output)
+
+    @always_inline
+    def next_interp[every_next: Bool = False](mut self, interp: Float64):
+        """Like `next`, but runs both `current_model` and the model after it, and writes their linear interpolation to `model_output`.
+
+        If `current_model` is the last model, only it is used.
+
+        Parameters:
+            every_next: If True, inference runs on every call. If False (default), it runs at `trig_rate`.
+
+        Args:
+            interp: 0.0 gives `current_model`'s output, 1.0 gives the next model's output.
+        """
+        self._update_msgs()
+
+        if self._infer_trig[every_next]():
+            self.mlps[self.current_model].forward(self.model_input, self.model_output)
+            var next_model = self.current_model + 1
+            if next_model < len(self.mlps):
+                self.mlps[next_model].forward(self.model_input, self.interp_output)
+                comptime for i in range(Self.output_size):
+                    self.model_output[i] += (self.interp_output[i] - self.model_output[i]) * interp

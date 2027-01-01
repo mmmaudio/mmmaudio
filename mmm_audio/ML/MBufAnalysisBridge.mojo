@@ -13,6 +13,11 @@ from std.memory.alloc import unsafe_alloc
 
 @export
 def PyInit_MBufAnalysisBridge() abi("C") -> PythonObject:
+    """Create the Python module for buffer analysis. Python calls this when the module is imported.
+
+    Returns:
+        The Python module.
+    """
     try:
         var m = PythonModuleBuilder("MBufAnalysisBridge")
         m.def_function[MBufAnalysisBridge.rms]("rms")
@@ -70,6 +75,7 @@ struct AnalysisParams:
         self.padding = Padding.from_string(padding_string)
 
 struct MBufAnalysisBridge:
+    """The buffer analysis functions that can be called from Python. In Python, use them through the `MBufAnalysis` class in `mmm_python`."""
 
     @staticmethod
     def mel_bands(py_dict: PythonObject) raises -> PythonObject:
@@ -477,6 +483,10 @@ struct MBufAnalysisBridge:
         return nparray
 
 struct Padding(ImplicitlyCopyable):
+    """The padding used when analyzing a buffer, which determines where the first analysis window is.
+
+    Use `Padding.none` for no padding, or `Padding.half_window` to pad by half of the window size.
+    """
     var mode: Int
     var offset: Int
 
@@ -484,10 +494,21 @@ struct Padding(ImplicitlyCopyable):
     comptime half_window = Padding(1)
 
     def __init__(out self, mode: Int, offset: Int = 0):
+        """Initialize the Padding. Normally `Padding.none` or `Padding.half_window` should be used instead.
+
+        Args:
+            mode: The padding mode, 0 for none or 1 for half_window.
+            offset: The amount of padding in samples. This is set by `update`.
+        """
         self.mode = mode
         self.offset = offset
 
     def update(mut self, window_size: Int):
+        """Set the offset for a window size, according to the padding mode.
+
+        Args:
+            window_size: The size of the analysis window in samples.
+        """
         if self.mode == Padding.none.mode:
             self.offset = 0
         elif self.mode == Padding.half_window.mode:
@@ -497,6 +518,14 @@ struct Padding(ImplicitlyCopyable):
 
     @staticmethod
     def from_string(padding_string: String) -> Padding:
+        """Get the Padding with a given name.
+
+        Args:
+            padding_string: Either "none" or "half_window".
+
+        Returns:
+            The Padding with that name. For any other name, a message is printed and `Padding.half_window` is returned.
+        """
         if padding_string == "none":
             return Padding.none
         elif padding_string == "half_window":
